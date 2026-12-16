@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ma Bibliothèque</title>
+<meta name="theme-color" content="#3b2418">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bibliothèque">
+<style>
+:root{--bois:#3b2418;--bois2:#6b4329;--papier:#f6efdf;--encre:#2b211b;--or:#d8b25a;--gris:#76665a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Iowan Old Style",Palatino,Georgia,serif;background:var(--papier);color:var(--encre);min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+header{background:linear-gradient(#2a180f,var(--bois));color:var(--papier);padding:calc(16px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:2;box-shadow:0 4px 12px #0005}
+h1{font-size:25px;font-weight:600;color:var(--or)}
+#compte{font-size:13px;opacity:.8;margin:2px 0 10px;font-style:italic}
+input,textarea,select,button{font:inherit;font-size:16px;color:var(--encre)}
+input,textarea,select{width:100%;background:#fffaf0;border:1px solid #c9b896;border-radius:8px;padding:10px}
+button{border:1px solid var(--bois2);background:transparent;border-radius:20px;padding:8px 14px;cursor:pointer}
+.plein{background:var(--bois);color:var(--papier)}
+.barre{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
+.barre button{color:var(--papier);border-color:#f6efdf55;font-size:14px;white-space:nowrap;padding:5px 12px}
+.barre button.on{background:var(--or);color:var(--bois);border-color:var(--or)}
+.etagere{display:flex;align-items:flex-end;gap:3px;height:196px;padding:0 10px;border-bottom:14px solid var(--bois2);box-shadow:0 8px 8px -4px #0004;background:linear-gradient(#e6d7b8,#f1e7cf);margin-bottom:12px}
+.dos{border:0;border-radius:4px 4px 1px 1px;writing-mode:vertical-rl;color:#fbf3df;padding:10px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;box-shadow:inset 4px 0 6px #ffffff25,inset -5px 0 7px #0005;font-size:14px;line-height:1.1;flex:none;text-align:center;border-top:6px double var(--or)}
+.dos.envie{opacity:.5;border:2px dashed var(--encre)}
+.ligne{display:flex;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid #d9c9a6;border-radius:0;padding:12px 16px}
+.ligne i{width:10px;border-radius:2px;flex:none}
+.ligne small{display:block;color:var(--gris);font-style:italic}
+.vide{text-align:center;padding:48px 28px;line-height:1.5}
+.vide b{display:block;font-size:20px;margin-bottom:8px}
+#ajouter{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));box-shadow:0 4px 12px #0006;padding:14px 20px}
+#outils{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:20px}
+#outils button{font-size:13px}
+dialog{border:0;padding:0;width:100%;max-width:560px;height:100%;max-height:100%;margin:auto;background:var(--papier);color:var(--encre)}
+.page{padding:calc(16px + env(safe-area-inset-top)) 22px 40px 28px;min-height:100%;border-left:10px solid var(--bois);box-shadow:inset 14px 0 18px -12px #0006}
+.page h2{font-size:24px;line-height:1.2;margin-top:18px}
+.auteur{font-style:italic;color:var(--gris);margin:4px 0 8px}
+h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--bois2);border-bottom:1px solid var(--or);padding-bottom:4px;margin:22px 0 10px}
+.texte{white-space:pre-wrap;line-height:1.55}
+blockquote{border-left:3px solid var(--or);padding:2px 0 2px 12px;margin-bottom:12px;font-style:italic;line-height:1.5;white-space:pre-wrap}
+blockquote small{display:block;font-style:normal;color:var(--gris)}
+blockquote button{font-size:12px;padding:2px 10px;font-style:normal}
+label{display:block;font-size:14px;margin:12px 0 4px;color:var(--bois2)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+#doublon{color:#8a2b1d;font-size:14px;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Ma Bibliothèque</h1>
+  <div id="compte"></div>
+  <input id="q" type="search" placeholder="L'ai-je déjà ? Titre ou auteur…" autocomplete="off">
+  <div class="barre" id="barre"></div>
+</header>
+<main id="liste"></main>
+<div id="outils">
+  <button id="vue"></button><button id="exporter">Sauvegarder</button><button id="importer">Importer</button>
+  <input type="file" id="fichier" accept=".json,application/json" hidden>
+</div>
+<button id="ajouter" class="plein">＋ Ajouter un livre</button>
+<dialog id="fiche"></dialog>
+<script>
+const CLE='bibliotheque.v1', STATUTS=['À lire','En cours','Lu','Envie'];
+const COULEURS=['#7b2d26','#1f4e5f','#2f5233','#5a3d6b','#8a5a22','#24395c','#6e2446','#3f3a36'];
+const $=s=>document.querySelector(s);
+let livres=[], filtre='Tous', vue='etagere';
+try{livres=JSON.parse(localStorage.getItem(CLE))||[]}catch(e){alert("Impossible de lire la bibliothèque enregistrée.")}
+try{vue=localStorage.getItem(CLE+'.vue')||vue}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const cle=l=>norm(l.titre)+'|'+norm(l.auteur);
+const hasard=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+function sauver(){try{localStorage.setItem(CLE,JSON.stringify(livres))}catch(e){alert("Enregistrement impossible : mémoire pleine ou navigation privée.")}}
+function afficher(){
+  const mots=norm($('#q').value).split(' ').filter(Boolean);
+  const vus=livres.filter(l=>(filtre==='Tous'||l.statut===filtre)&&mots.every(m=>norm(l.titre+' '+l.auteur).includes(m)))
+    .sort((a,b)=>(a.auteur||'').localeCompare(b.auteur||'','fr')||a.titre.localeCompare(b.titre,'fr'));
+  const n=livres.filter(l=>l.statut!=='Envie').length;
+  $('#compte').textContent=n+' livre'+(n>1?'s':'')+' sur mes étagères';
+  $('#barre').innerHTML=['Tous',...STATUTS].map(s=>`<button class="${s===filtre?'on':''}" data-f="${s}">${s}</button>`).join('');
+  $('#vue').textContent=vue==='etagere'?'Vue liste':'Vue étagère';
+  const z=$('#liste');
+  if(!vus.length){
+    z.innerHTML=`<div class="vide"><b>${livres.length?'Pas sur tes étagères':'Tes étagères sont vides'}</b>${livres.length?'Aucun livre ne correspond. Vérifie l’orthographe ou le filtre.':'Ajoute un premier livre ou importe une liste.'}</div>`;return}
+  if(vue==='liste'){
+    z.innerHTML=vus.map(l=>`<button class="ligne" data-id="${esc(l.id)}"><i style="background:${COULEURS[hasard(l.titre)%8]}"></i><span>${esc(l.titre)}<small>${esc(l.auteur)} · ${l.statut==='Envie'?'☆ Envie (pas encore acheté)':esc(l.statut)}</small></span></button>`).join('');return}
+  const large=Math.min(innerWidth,900)-22; let rangs=[[]], x=0;
+  for(const l of vus){
+    const h=hasard(l.titre+l.auteur), w=34+h%16;
+    if(x+w>large){rangs.push([]);x=0}
+    x+=w+3;
+    rangs.at(-1).push(`<button class="dos ${l.statut==='Envie'?'envie':''}" data-id="${esc(l.id)}" title="${esc(l.titre)}" style="width:${w}px;height:${138+(h>>4)%44}px;background-color:${COULEURS[h%8]}">${l.statut==='Envie'?'☆ ':''}${esc(l.titre)}</button>`);
+  }
+  z.innerHTML=rangs.map(r=>`<div class="etagere">${r.join('')}</div>`).join('');
+}
+const F=$('#fiche');
+function ouvrir(html){F.innerHTML=`<div class="page">${html}</div>`;if(!F.open)F.showModal();F.scrollTop=0}
+function voir(id){
+  const l=livres.find(x=>x.id===id); if(!l)return;
+  ouvrir(`<button data-a="fermer">← Retour</button><h2>${esc(l.titre)}</h2><div class="auteur">${esc(l.auteur)}</div><div>🔖 ${esc(l.statut)}</div>
+  <h3>Résumé</h3><div class="texte">${esc(l.resume)||'<i>Pas encore de résumé.</i>'}</div>
+  <h3>Mes notes</h3><div class="texte">${esc(l.notes)||'<i>Aucune note.</i>'}</div>
+  <h3>Mes citations</h3>${(l.citations||[]).map((c,i)=>`<blockquote>${esc(c.texte)}<small>${c.page?'p. '+esc(c.page):''} <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button></small></blockquote>`).join('')}
+  <textarea id="cit" rows="3" placeholder="Nouvelle citation…"></textarea><input id="page" placeholder="Page (facultatif)" inputmode="numeric" style="margin-top:6px">
+  <div class="actions"><button class="plein" data-a="addcit" data-id="${esc(l.id)}">Ajouter la citation</button><button data-a="modifier" data-id="${esc(l.id)}">Modifier le livre</button></div>`);
+}
+function editer(id){
+  const l=livres.find(x=>x.id===id)||{titre:$('#q').value,auteur:'',statut:'À lire',resume:'',notes:''};
+  ouvrir(`<button data-a="fermer">← Annuler</button><h2>${id?'Modifier':'Nouveau livre'}</h2>
+  <form id="form" data-id="${esc(id||'')}">
+  <label>Titre</label><input name="titre" required value="${esc(l.titre)}"><div id="doublon"></div>
+  <label>Auteur</label><input name="auteur" value="${esc(l.auteur)}">
+  <label>Statut</label><select name="statut">${STATUTS.map(s=>`<option ${s===l.statut?'selected':''}>${s}</option>`).join('')}</select>
+  <label>Résumé</label><textarea name="resume" rows="4">${esc(l.resume)}</textarea>
+  <label>Mes notes</label><textarea name="notes" rows="3">${esc(l.notes)}</textarea>
+  <div class="actions"><button class="plein">Enregistrer</button>${id?`<button type="button" data-a="supprimer" data-id="${esc(id)}">Retirer ce livre</button>`:''}</div></form>`);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  const {a,id,f,i}=b.dataset;
+  if(f){filtre=f;afficher()}
+  else if(a==='fermer')F.close()
+  else if(a==='modifier')editer(id)
+  else if(a==='supprimer'){if(confirm('Retirer ce livre, ses notes et citations ?')){livres=livres.filter(l=>l.id!==id);sauver();F.close();afficher()}}
+  else if(a==='addcit'){const t=$('#cit').value.trim();if(!t)return;const l=livres.find(x=>x.id===id);(l.citations||=[]).push({texte:t,page:$('#page').value.trim()});sauver();voir(id)}
+  else if(a==='suppcit'){if(confirm('Supprimer cette citation ?')){livres.find(x=>x.id===id).citations.splice(+i,1);sauver();voir(id)}}
+  else if(id)voir(id);
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='q')afficher();
+  if(e.target.name==='titre'){const t=norm(e.target.value),id=$('#form').dataset.id;
+    const d=t&&livres.find(l=>l.id!==id&&norm(l.titre)===t);
+    $('#doublon').textContent=d?`Tu as déjà « ${d.titre} »${d.auteur?' de '+d.auteur:''}.`:''}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target)); d.titre=d.titre.trim(); d.auteur=d.auteur.trim();
+  if(!d.titre)return;
+  let l=livres.find(x=>x.id===e.target.dataset.id);
+  if(!l){l={id:Date.now().toString(36)+Math.random().toString(36).slice(2),citations:[]};livres.push(l)}
+  Object.assign(l,d);sauver();afficher();voir(l.id);
+});
+$('#ajouter').onclick=()=>editer();
+$('#vue').onclick=()=>{vue=vue==='etagere'?'liste':'etagere';try{localStorage.setItem(CLE+'.vue',vue)}catch(e){}afficher()};
+$('#exporter').onclick=async()=>{
+  const nom='bibliotheque-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([JSON.stringify(livres,null,1)],nom,{type:'application/json'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=nom;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+};
+$('#importer').onclick=()=>$('#fichier').click();
+$('#fichier').onchange=async e=>{
+  const fic=e.target.files[0]; if(!fic)return;
+  try{
+    const data=JSON.parse(await fic.text()); if(!Array.isArray(data))throw 0;
+    const connus=new Set(livres.map(cle)); let n=0,ign=0;
+    for(const x of data){
+      if(!x||!String(x.titre||'').trim()){ign++;continue}
+      const l={titre:String(x.titre).trim(),auteur:String(x.auteur||'').trim(),statut:STATUTS.includes(x.statut)?x.statut:'À lire',
+        resume:String(x.resume||''),notes:String(x.notes||''),citations:Array.isArray(x.citations)?x.citations.filter(c=>c&&c.texte):[],
+        id:Date.now().toString(36)+Math.random().toString(36).slice(2)};
+      if(connus.has(cle(l))){ign++;continue}
+      connus.add(cle(l));livres.push(l);n++;
+    }
+    sauver();afficher();alert(`${n} livre(s) ajouté(s), ${ign} ignoré(s) (déjà présents ou sans titre).`);
+  }catch(err){alert("Ce fichier n'est pas une liste de livres valide.")}
+  e.target.value='';
+};
+addEventListener('resize',afficher);
+afficher();
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
