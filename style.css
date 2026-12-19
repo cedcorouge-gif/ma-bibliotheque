@@ -206,3 +206,5 @@ dd .champ b{font-weight:400;color:var(--or);margin-left:6px;font-size:14px}
 .nomaut{border:0;padding:0;text-align:left;color:var(--vert);font-weight:600;letter-spacing:0;text-decoration:underline;text-decoration-color:var(--orclair)}
 html{overflow-y:scroll;scrollbar-gutter:stable}
 .genres .tauteurs td:nth-child(2){width:60%}
+@media (max-width:480px){h1{font-size:16px;letter-spacing:.04em;white-space:nowrap}#sync{font-size:11px;padding:2px 6px}}
+@media (max-width:360px){h1 span{display:none}}
