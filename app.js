@@ -1,6 +1,6 @@
 'use strict';
 /* ============ Navigation ============ */
-const VUES=[['accueil','Accueil'],['tous','Tous'],['lectures','Lectures'],['genres','Genres'],['coeurs','Coups de cœur'],['citations','Citations'],['envies','Envies'],['pretes','Prêtés'],['completer','À compléter'],['menage','Ménage']];
+const VUES=[['accueil','Accueil'],['tous','Tous'],['lectures','Lectures'],['genres','Genres'],['coeurs','Coups de cœur'],['citations','Citations'],['envies','Envies'],['pretes','Prêtés'],['completer','À compléter']];
 let vue=lire(CLE+'.vue','accueil');if(!VUES.some(v=>v[0]===vue))vue='accueil';
 let F={poss:'Tous',genre:'',statut:'',etagere:'',sans:false},lim={},anneeGraph=new Date().getFullYear(),dash={poss:P_AI,genre:'',auteur:''},plusTard=false,dernier=null;
 const PAS=120;
@@ -25,7 +25,7 @@ function afficher(){
   const n=possedes().length;
   $('#compte').textContent=n+' livre'+(n>1?'s':'');
   $('#onglets').innerHTML=VUES.map(([id,t])=>`<button class="${id===vue?'on':''}" data-vue="${id}">${t}</button>`).join('');
-  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,genres:vGenres,coeurs:vCoeurs,citations:vCitations,envies:vEnvies,series:vSeries,pretes:vPretes,completer:vCompleter,menage:vMenage}[vue];
+  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,genres:vGenres,coeurs:vCoeurs,citations:vCitations,envies:vEnvies,series:vSeries,pretes:vPretes,completer:vCompleter}[vue];
   const sc=scrollY;$('#vue').innerHTML=f();majSync();
   if(vue!=='accueil'&&vue!=='recherche'&&!livres.length)$('#vue').innerHTML=vide('Ta bibliothèque est vide','Va dans <b style="display:inline">Accueil</b> pour importer ton fichier, ou ajoute un premier livre.');
   scrollTo(0,sc);
@@ -107,17 +107,17 @@ function vSeries(){
 function vPretes(){const items=rechercher(livres.filter(l=>l.pretea)).sort(parTitre);return items.length?items.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="m"><span class="pill">Prêté à ${esc(l.pretea)}</span></div></button>`).join(''):vide('Aucun prêt en cours','Renseigne « Prêté à » dans une fiche.')}
 const aComp=l=>l.aCompleter||!l.auteur;
 function vCompleter(){
-  const tout=livres.filter(aComp),items=rechercher(tout).sort(parTitre);
-  return `<div class="intro"><b>À quoi sert cet onglet ?</b> Il réunit les fiches incomplètes (cochées « À compléter », ou sans auteur). Touche un livre pour ouvrir directement son formulaire et le compléter. Ou laisse faire les boutons : ils cherchent en ligne l’auteur, l’éditeur, le nombre de pages, le résumé, l’ISBN et la couverture, <b>sans jamais écraser</b> ce que tu as déjà rempli.</div>
-  <div class="actions" style="margin-top:0"><button class="plein" data-a="enrichir"${tout.length?'':' disabled'}>Compléter ces ${tout.length} fiches</button><button data-a="enrichirtout">Compléter toute la bibliothèque</button></div><div id="progres" class="note"></div>`+
-    (items.length?paginer(items,'comp',l=>`<button class="lib" data-edit="1" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)||'<i>auteur manquant</i>'}</div></button>`):vide('Tout est complet','Aucune fiche à compléter.'));
-}
-function vMenage(){
-  const tout=rechercher(livres),m=new Map();
+  const tout=livres.filter(aComp),base=rechercher(livres),m=new Map();
   for(const l of livres){const k=cle(l);if(!m.has(k))m.set(k,[]);m.get(k).push(l)}
-  const doubles=[...m.values()].filter(a=>a.length>1).flat().filter(l=>tout.includes(l));
-  const bloc=(t,items,key)=>`<div class="titrevue"><span>${t}</span><span>${items.length}</span></div>`+(items.length?paginer(items.sort(parTitre),key,l=>`<button class="lib" data-edit="1" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div></button>`):'<p class="note">Rien à signaler ✔</p>');
-  return `<div class="intro"><b>Le ménage, c’est le contrôle qualité de ta bibliothèque.</b> Il liste les points à vérifier : les livres <b>sans genre</b>, ceux <b>sans année de première parution</b>, les livres <b>« Lu » ou « En cours » sans lecteur</b>, et les <b>doublons probables</b> (même titre et même auteur). Touche un livre pour ouvrir son formulaire et le corriger ; rien ne change tant que tu n’as pas enregistré.</div>`+bloc('Sans genre',tout.filter(l=>!genresDe(l).length),'mg')+bloc('Sans année de première parution',tout.filter(l=>l.parution===''),'ma')+bloc('Lus ou en cours, sans lecteur',tout.filter(l=>(l.statut==='Lu'||l.statut==='En cours')&&!l.luPar.length),'ml')+bloc('Doublons probables (même titre et même auteur)',doubles,'md');
+  const doubles=[...m.values()].filter(a=>a.length>1).flat().filter(l=>base.includes(l));
+  const bloc=(t,items,key)=>`<div class="titrevue"><span>${t}</span><span>${items.length}</span></div>`+(items.length?paginer(items.sort(parTitre),key,l=>`<button class="lib" data-edit="1" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)||'<i>auteur manquant</i>'}</div></button>`):'<p class="note">Rien à signaler ✔</p>');
+  return `<div class="intro"><b>À quoi sert cet onglet ?</b> C’est l’entretien de ta bibliothèque : il réunit tout ce qui manque ou semble incorrect. Touche un livre pour ouvrir directement son formulaire ; rien ne change tant que tu n’as pas enregistré. Les boutons ci-dessous cherchent en ligne l’auteur, l’éditeur, les pages, le résumé, l’ISBN et la couverture, <b>sans jamais écraser</b> ce que tu as déjà rempli.</div>
+  <div class="actions" style="margin-top:0"><button class="plein" data-a="enrichir"${tout.length?'':' disabled'}>Compléter les ${tout.length} fiches incomplètes</button><button data-a="enrichirtout">Compléter toute la bibliothèque</button></div><div id="progres" class="note"></div>`+
+  bloc('Fiches incomplètes (marquées « À compléter » ou sans auteur)',base.filter(aComp),'comp')+
+  bloc('Sans genre',base.filter(l=>!genresDe(l).length),'mg')+
+  bloc('Lus ou en cours, sans lecteur',base.filter(l=>(l.statut==='Lu'||l.statut==='En cours')&&!l.luPar.length),'ml')+
+  bloc('Doublons probables (même titre et même auteur)',doubles,'md')+
+  bloc('Sans année de première parution',base.filter(l=>l.parution===''),'ma');
 }
 
 /* ============ Tableau de bord ============ */
@@ -188,7 +188,6 @@ function vAccueil(){
   ${bilanHtml}<div class="carton lus"><h3>Livres lus en ${anneeGraph} (${lusAn.length})</h3>${lusAn.length?listeLus:'<p class="note">Aucun livre lu cette année-là. Change d’année avec ◀ ▶ dans le bilan.</p>'}${lusSansDate.length?`<div class="mois">Lus, sans date (${lusSansDate.length})</div>${lusSansDate.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.luPar.length?'Lu par '+esc(l.luPar.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}`:''}</div>
   ${enCours.length?`<div class="carton lus"><h3>En cours de lecture (${enCours.length})</h3>${enCours.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.luPar.length?'Lu par '+esc(l.luPar.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}</div>`:''}
   <div class="carton"><h3>Livres lus par mois</h3><div class="nav"><button data-a="annee" data-d="-1" aria-label="Année précédente">◀</button><b>${anneeGraph}</b><button data-a="annee" data-d="1" aria-label="Année suivante">▶</button></div>${graphEmpile(mois,serMois,moisLong)}${legende(serMois)}</div>
-  <div class="carton"><h3>Livres lus par année</h3>${annees.length?graphEmpile(annees.map(String),serAn):'<p class="note">Aucune lecture datée pour l’instant.</p>'}${annees.length?legende(serAn):''}${luSansDate?`<p class="note">${luSansDate} livre(s) marqué(s) « Lu » sans date ne sont pas comptés ici.</p>`:''}</div>
   <div class="carton"><h3>Lectures par personne</h3>${lec.length?`<b style="font-size:14px">Cette année (${an})</b>${barres('an')}<b style="font-size:14px;display:block;margin-top:10px">Depuis le début</b>${barres('tout')}`:'<p class="note">Aucun lecteur renseigné.</p>'}</div>
   ${auteursHtml}
   <details class="mode"><summary>Mode d’emploi</summary>
@@ -197,7 +196,7 @@ function vAccueil(){
    <li><b>Ajouter un livre :</b> bouton « Ajouter un livre » (à la main, par scan ISBN, ou en photographiant le code-barres). Pour des tranches de livres : envoie la photo à Claude, qui prépare un fichier à importer ici.</li>
    <li><b>Lecture :</b> ouvre la fiche, puis « En cours de lecture » ou « Marquer comme lu ». On te demande toujours <b>qui</b> lit le livre, pour les statistiques par personne. Ajoute ensuite la note /10 et le coup de cœur.</li>
    <li><b>Coffrets :</b> dans la fiche d’un livre, « Contenu dans » / « Contient » relient les œuvres.</li>
-   <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Onglet « Ménage » : contrôle qualité (sans genre, doublons…).</li></ul>
+   <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Le même onglet liste aussi les livres sans genre, sans année, lus sans lecteur, et les doublons probables.</li></ul>
   <h4>Partager la bibliothèque entre appareils (Supabase)</h4>
   <p class="note">Sans cette étape, tes livres restent dans le navigateur de chaque appareil (bouton « Non synchronisé »). Avec Supabase, gratuit, Mélanie et Cédric voient la même bibliothèque, protégée par un code d’accès. À faire une seule fois, environ 15 minutes, de préférence depuis un ordinateur. Les intitulés de Supabase peuvent légèrement changer.</p>
   <ol>
