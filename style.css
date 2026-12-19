@@ -102,7 +102,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#f2e8c9!important}
 .carton .nav button{padding:1px 12px}
 svg.graph{width:100%;height:auto;display:block}
 svg.graph text{font-family:var(--texte);fill:#4a4036}
-.legende{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;margin-top:8px}
+.legende{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-size:15px;margin-top:8px}
 .legende i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .lus .mois{font-family:var(--titre);font-size:15px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--or);margin:12px 0 2px}
 .lus .mois:first-of-type{margin-top:0}
@@ -176,3 +176,31 @@ dd .champ b{font-weight:400;color:var(--or);margin-left:6px;font-size:14px}
 .tuile .n,.carton .nav,.lus .qui{font-variant-numeric:lining-nums}
 @media (max-width:480px){h1{font-size:19px;letter-spacing:.07em}h1 span{margin-right:4px}#compte{display:none}.l1{justify-content:space-between}#sync{font-size:12px;padding:2px 8px}#onglets button{font-size:15px;padding:9px 10px 7px}.page{padding-right:16px}}
 @media (min-width:900px){svg.graph{max-width:620px;margin:0 auto}header{padding-left:calc((100vw - 1100px)/2 + 12px);padding-right:calc((100vw - 1100px)/2 + 12px)}#onglets{margin:0 calc(-1*((100vw - 1100px)/2 + 12px));padding:0 calc((100vw - 1100px)/2)}.tuiles{grid-template-columns:2fr 1fr 1fr}.tuile.large{grid-column:auto}}
+/* tuiles centrées */
+.tuile{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.tuile .chips{justify-content:center}
+.tuile .reglages{width:100%}
+/* carnet de citations */
+.carnet{columns:2 300px;column-gap:16px}
+.citation{display:block;width:100%;break-inside:avoid;text-align:left;background:var(--carte);border:1px solid var(--filet);border-left:3px solid var(--or);border-radius:0;padding:14px 16px 12px;margin:0 0 14px;color:var(--encre);letter-spacing:0;position:relative}
+.citation::before{content:"«";position:absolute;top:-6px;left:8px;font-family:var(--titre);font-size:46px;color:var(--orclair);line-height:1}
+.citation .txt{display:block;font-style:italic;font-size:19px;line-height:1.45;white-space:pre-wrap;padding-left:18px}
+.citation .src{display:block;text-align:right;margin-top:8px;font-family:var(--titre);font-size:16px;color:var(--vert)}
+.citation .src::before{content:"— "}
+.citation:hover{background:#fbf6e8}
+/* bilan */
+.bilan .chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 14px;text-align:center}
+.chiffre b{display:block;font-family:var(--titre);font-size:38px;font-weight:700;color:var(--vert);line-height:1;font-variant-numeric:lining-nums}
+.chiffre span{font-size:14px;font-style:italic;color:var(--gris)}
+.bilan dl{font-size:16px}.bilan dd a{display:inline;margin-right:10px}
+@media (max-width:480px){.bilan .chiffres{grid-template-columns:1fr 1fr;row-gap:14px}}
+/* auteurs */
+.tauteurs{width:100%;font-size:16px}
+.tauteurs th{position:static;background:none;color:var(--gris);border-bottom:1px solid var(--or);font-size:13px}
+.tauteurs td,.tauteurs th{max-width:none;padding:4px 6px;background:none!important;box-shadow:none;position:static}
+.tauteurs td:first-child{white-space:normal}
+.tauteurs td:nth-child(2){width:45%;font-variant-numeric:lining-nums}
+.tauteurs td:nth-child(3),.tauteurs th:nth-child(3){text-align:right;width:40px}
+.jauge{display:inline-block;width:calc(100% - 34px);height:10px;background:#ebe1c8;margin-right:8px;vertical-align:middle}
+.jauge i{display:block;height:100%;background:var(--vert2)}
+.nomaut{border:0;padding:0;text-align:left;color:var(--vert);font-weight:600;letter-spacing:0;text-decoration:underline;text-decoration-color:var(--orclair)}
