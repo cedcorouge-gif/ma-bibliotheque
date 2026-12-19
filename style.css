@@ -42,7 +42,7 @@ h1 span{color:var(--or);font-size:.7em;margin-right:6px}
 #onglets button{flex:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:#d9cfb4;font-family:var(--titre);font-size:16px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;padding:9px 12px 7px;white-space:nowrap}
 #onglets button:hover{background:#ffffff12}
 #onglets button.on{color:var(--orclair);border-bottom-color:var(--or);background:#0c272055}
-main{padding:14px 12px 0;max-width:1100px;margin:0 auto}
+main{padding:14px 12px 0;max-width:1100px;margin:0 auto;min-height:100vh}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;flex-wrap:wrap}
 .chips button{font-size:15px;white-space:nowrap;padding:3px 13px;color:var(--vert);border-radius:20px}
 .chips button.on{background:var(--vert);color:var(--orclair);border-color:var(--vert)}
@@ -204,3 +204,5 @@ dd .champ b{font-weight:400;color:var(--or);margin-left:6px;font-size:14px}
 .jauge{display:inline-block;width:calc(100% - 34px);height:10px;background:#ebe1c8;margin-right:8px;vertical-align:middle}
 .jauge i{display:block;height:100%;background:var(--vert2)}
 .nomaut{border:0;padding:0;text-align:left;color:var(--vert);font-weight:600;letter-spacing:0;text-decoration:underline;text-decoration-color:var(--orclair)}
+html{overflow-y:scroll;scrollbar-gutter:stable}
+.genres .tauteurs td:nth-child(2){width:60%}

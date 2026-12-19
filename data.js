@@ -202,7 +202,8 @@ async function exporter(){
   const nom='bibliotheque-'+new Date().toISOString().slice(0,10)+'.json';
   const data=livres.map(l=>couvs[l.id]?{...l,couverture:couvs[l.id]}:l);
   const file=new File([JSON.stringify(data,null,1)],nom,{type:'application/json'});
-  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  /* sur téléphone : menu de partage (Fichiers, Drive, mail…) ; sur ordinateur : téléchargement direct */
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
   telecharger(file);
 }
 const csvCell=v=>{v=String(v??'');return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
