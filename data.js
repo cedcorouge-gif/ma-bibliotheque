@@ -25,12 +25,22 @@ const parTitre=(a,b)=>fr(a.titre,b.titre);
 const aujourdhui=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const anneeDe=l=>/^\d{4}/.test(l.luLe||'')?+l.luLe.slice(0,4):null;
 const moisDe=l=>/^\d{4}-\d{2}/.test(l.luLe||'')?+l.luLe.slice(5,7):null;
+const MOIS_EN=['january','february','march','april','may','june','july','august','september','october','november','december'];
+const MOIS_FR=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+function parseDate(s){
+  s=String(s||'').trim();const p=n=>String(n).padStart(2,'0');let m;
+  if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return m[3]+'-'+p(m[2])+'-'+p(m[1]);
+  if(m=s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/)){const i=MOIS_EN.indexOf(m[1].toLowerCase());if(i>=0)return m[3]+'-'+p(i+1)+'-'+p(m[2])}
+  if(m=s.match(/^(\d{1,2})(?:er)?\s+([^\s\d]+)\s+(\d{4})/)){const i=MOIS_FR.indexOf(norm(m[2]));if(i>=0)return m[3]+'-'+p(i+1)+'-'+p(m[1])}
+  return '';
+}
 const nombre=v=>{if(v===''||v==null)return '';const n=Number(String(v).replace(',','.'));return Number.isFinite(n)?n:''};
 
 /* ============ État ============ */
 let livres=[],couvs={},idx=null;
 const sale=new Set(),saleC=new Set();
-let meta={sup:{},supC:{},cursL:0,cursC:0,lecteur:'',dernierSync:0,sauvDate:0,modifs:0};
+let meta={sup:{},supC:{},cursL:0,cursC:0,lecteur:'',dernierSync:0,sauvDate:0,modifs:0,essais:[]};
 function charger(){
   try{livres=JSON.parse(lire(CLE,'null'))}catch(e){livres=null}
   if(!Array.isArray(livres)){
@@ -50,7 +60,7 @@ let dernierMaj=0;
 const touch=l=>{dernierMaj=Math.max(Date.now(),dernierMaj+1);l.maj=dernierMaj;sale.add(l.id)};
 
 /* ============ Modèle d'une fiche ============ */
-const modele=()=>({id:'',titre:'',auteur:'',genre:'',coeur:false,note:'',parution:'',possession:P_AI,statut:'',luPar:[],luLe:'',serie:'',tome:'',editeur:'',langue:'',format:'',etagere:'',pretea:'',pages:'',dans:[],exemplaires:1,resume:'',citations:[],notes:'',isbn:'',via:'Manuel',ajouteLe:0,aCompleter:false,maj:0});
+const modele=()=>({id:'',titre:'',auteur:'',genre:'',coeur:false,note:'',parution:'',possession:P_AI,statut:'',luPar:[],luLe:'',souhaitePar:'',serie:'',tome:'',editeur:'',langue:'',format:'',etagere:'',pretea:'',pages:'',dans:[],exemplaires:1,resume:'',citations:[],notes:'',isbn:'',via:'Manuel',ajouteLe:0,aCompleter:false,maj:0});
 function normaliser(x,{garderId=false,via='Import'}={}){
   const b=modele(),s=k=>String(x[k]??'').trim();
   b.id=garderId&&x.id?String(x.id):(x.id&&/^[\w-]{6,}$/.test(String(x.id))?String(x.id):uid());
@@ -62,8 +72,8 @@ function normaliser(x,{garderId=false,via='Import'}={}){
   b.possession=envie||np.startsWith('je le veux')||np==='envie'?P_VEUX:np.startsWith('emprunt')?P_EMP:P_AI;
   b.statut=envie?'':(STATUTS.find(t=>norm(t)===norm(x.statut))||'');
   b.luPar=(Array.isArray(x.luPar)?x.luPar:s('luPar').split(/[,;]/)).map(t=>String(t).trim()).filter(Boolean);
-  b.luLe=/^\d{4}-\d{2}-\d{2}$/.test(s('luLe'))?s('luLe'):'';
-  for(const k of ['serie','editeur','etagere','pretea','resume','notes'])b[k]=s(k);
+  b.luLe=parseDate(x.luLe);
+  for(const k of ['serie','editeur','etagere','pretea','resume','notes','souhaitePar'])b[k]=s(k);
   b.langue=LANGUES.find(t=>norm(t)===norm(x.langue))||'';
   b.format=FORMATS.find(t=>norm(t)===norm(x.format))||'';
   const ex=parseInt(x.exemplaires);b.exemplaires=ex>0?ex:1;
@@ -195,7 +205,7 @@ async function exporter(){
   telecharger(file);
 }
 const csvCell=v=>{v=String(v??'');return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const COLONNES=[['titre','Titre'],['auteur','Auteur'],['genre','Genre'],['coeur','Coup de cœur'],['note','Note'],['parution','Première parution'],['possession','Possession'],['statut','Statut de lecture'],['luPar','Lu par'],['luLe','Lu le'],['serie','Série'],['tome','Tome'],['editeur','Éditeur'],['langue','Langue'],['format','Format'],['etagere','Étagère'],['pretea','Prêté à'],['pages','Pages'],['exemplaires','Exemplaires'],['contenuDans','Contenu dans'],['contient','Contient'],['resume','Résumé'],['citations','Citations favorites'],['isbn','ISBN'],['via','Ajouté via'],['aCompleter','À compléter'],['notes','Notes']];
+const COLONNES=[['titre','Titre'],['auteur','Auteur'],['genre','Genre'],['coeur','Coup de cœur'],['note','Note'],['parution','Première parution'],['possession','Possession'],['statut','Statut de lecture'],['luPar','Lu par'],['luLe','Lu le'],['serie','Série'],['tome','Tome'],['editeur','Éditeur'],['langue','Langue'],['format','Format'],['etagere','Étagère'],['pretea','Prêté à'],['souhaitePar','Souhaité par'],['pages','Pages'],['exemplaires','Exemplaires'],['contenuDans','Contenu dans'],['contient','Contient'],['resume','Résumé'],['citations','Citations favorites'],['isbn','ISBN'],['via','Ajouté via'],['aCompleter','À compléter'],['notes','Notes']];
 function exporterCSV(){
   const lignes=[COLONNES.map(c=>c[1]).join(';')];
   for(const l of livres){
@@ -218,7 +228,7 @@ function parseCSV(t){
   if(f!==''||row.length){row.push(f);rows.push(row)}
   return rows.filter(r=>r.some(x=>x.trim()));
 }
-const ALIAS={titre:['titre','title','livre','nom'],auteur:['auteur','auteurs','author','ecrivain'],genre:['genre','genres','categorie','categories','theme','rayon'],coeur:['coup de coeur','coeur','favori'],note:['note','note 10'],parution:['premiere parution','parution','annee'],possession:['possession'],statut:['statut','statut de lecture','status','etat'],luPar:['lu par'],luLe:['lu le'],serie:['serie'],tome:['tome'],editeur:['editeur','editions'],langue:['langue'],format:['format'],etagere:['etagere'],pretea:['prete a'],pages:['pages','nombre de pages'],exemplaires:['exemplaires'],contenuDans:['contenu dans'],contient:['contient'],resume:['resume','summary','description'],citations:['citations','citation','citations favorites'],isbn:['isbn','ean','code barre','codebarre'],via:['ajoute via'],aCompleter:['a completer'],notes:['notes','commentaire','commentaires']};
+const ALIAS={titre:['titre','title','livre','nom'],auteur:['auteur','auteurs','author','ecrivain'],genre:['genre','genres','categorie','categories','theme','rayon'],coeur:['coup de coeur','coeur','favori'],note:['note','note 10'],parution:['premiere parution','parution','annee'],possession:['possession'],statut:['statut','statut de lecture','status','etat'],luPar:['lu par'],luLe:['lu le'],serie:['serie'],tome:['tome'],editeur:['editeur','editions'],langue:['langue'],format:['format'],etagere:['etagere'],pretea:['prete a'],souhaitePar:['souhaite par'],pages:['pages','nombre de pages'],exemplaires:['exemplaires'],contenuDans:['contenu dans'],contient:['contient'],resume:['resume','summary','description'],citations:['citations','citation','citations favorites'],isbn:['isbn','ean','code barre','codebarre'],via:['ajoute via'],aCompleter:['a completer'],notes:['notes','commentaire','commentaires']};
 const sansLien=s=>String(s||'').split(/\s*\(https?:\/\/[^)]*\)\s*,?\s*/).map(x=>x.trim().replace(/^,\s*/,'')).filter(Boolean);
 function csvVersLivres(t){
   const rows=parseCSV(t);if(!rows.length)return [];
@@ -230,27 +240,48 @@ function csvVersLivres(t){
     if(o.ajouteLe)delete o.ajouteLe;return o});
 }
 async function lireTexte(fic){const buf=await fic.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}}
+/* complète seulement les champs vides d'une fiche existante avec ceux d'une fiche importée */
+function completerFiche(l,x){
+  let ch=false;
+  for(const k of ['auteur','genre','serie','editeur','langue','format','etagere','pretea','souhaitePar','resume','notes','luLe','isbn','statut'])if(!l[k]&&x[k]){l[k]=x[k];ch=true}
+  for(const k of ['note','parution','tome','pages'])if(l[k]===''&&x[k]!==''){l[k]=x[k];ch=true}
+  if(!l.coeur&&x.coeur){l.coeur=true;ch=true}
+  if(!l.aCompleter&&x.aCompleter){l.aCompleter=true;ch=true}
+  if(!l.luPar.length&&x.luPar.length){l.luPar=[...x.luPar];ch=true}
+  if(l.exemplaires<2&&x.exemplaires>1){l.exemplaires=x.exemplaires;ch=true}
+  if(l.possession===P_AI&&x.possession!==P_AI&&!l.ajouteLe){l.possession=x.possession;ch=true}
+  if(ch)touch(l);return ch;
+}
 function ajouterListe(items){
-  const connus=new Set(livres.map(cle)),isbns=new Set(livres.map(l=>l.isbn).filter(Boolean));let n=0,ign=0;
-  const ajoutes=[],liens=[];
+  const parCle=new Map(livres.map(l=>[cle(l),l])),parIsbn=new Map(livres.filter(l=>l.isbn).map(l=>[l.isbn,l]));
+  let n=0,comp=0,ign=0;const idMap={},liens=[],ajoutes=[],touches=[];
   for(const x of items){
     if(!x||!String(x.titre||'').trim()){ign++;continue}
-    const l=normaliser(x,{via:'Import'});
-    if(connus.has(cle(l))||(l.isbn&&isbns.has(l.isbn))){ign++;continue}
-    connus.add(cle(l));if(l.isbn)isbns.add(l.isbn);touch(l);livres.push(l);ajoutes.push(l);
-    if(x.contenuDans||x.contient)liens.push([l,sansLien(x.contenuDans),sansLien(x.contient)]);
-    if(typeof x.couverture==='string'&&/^(data:image\/|https:\/\/)/.test(x.couverture))setCouv(l.id,x.couverture);
+    const b=normaliser(x,{via:'Import'});
+    const ex=parCle.get(cle(b))||(b.isbn&&parIsbn.get(b.isbn));
+    if(ex){
+      idMap[b.id]=ex.id;
+      if(ajoutes.includes(ex)){ign++}else if(completerFiche(ex,b)){comp++;touches.push([ex,b])}else ign++;
+      if(x.contenuDans||x.contient)liens.push([ex,sansLien(x.contenuDans),sansLien(x.contient)]);
+      continue;
+    }
+    touch(b);livres.push(b);ajoutes.push(b);parCle.set(cle(b),b);if(b.isbn)parIsbn.set(b.isbn,b);
+    if(x.contenuDans||x.contient)liens.push([b,sansLien(x.contenuDans),sansLien(x.contient)]);
+    if(typeof x.couverture==='string'&&/^(data:image\/|https:\/\/)/.test(x.couverture))setCouv(b.id,x.couverture);
     n++;
   }
-  /* liens de coffrets donnés par titres (CSV) */
+  /* liens de coffrets : identifiants du fichier traduits vers ceux de la bibliothèque */
+  const tr=i=>idMap[i]||i,vivants=new Set(livres.map(l=>l.id));
+  for(const l of ajoutes)l.dans=[...new Set(l.dans.map(tr))].filter(i=>vivants.has(i)&&i!==l.id);
+  for(const [l,b] of touches){for(const d of b.dans.map(tr))if(vivants.has(d)&&d!==l.id&&!l.dans.includes(d)){l.dans.push(d);touch(l)}}
   if(liens.length){
     const par=new Map();for(const l of livres)if(!par.has(norm(l.titre)))par.set(norm(l.titre),l);
     for(const [l,dans,cont] of liens){
-      for(const t of dans){const p=par.get(norm(t));if(p&&!l.dans.includes(p.id))l.dans.push(p.id)}
-      for(const t of cont){const c=par.get(norm(t));if(c&&!c.dans.includes(l.id)){c.dans.push(l.id);touch(c)}}
+      for(const t of dans){const p=par.get(norm(t));if(p&&p!==l&&!l.dans.includes(p.id)){l.dans.push(p.id);touch(l)}}
+      for(const t of cont){const c=par.get(norm(t));if(c&&c!==l&&!c.dans.includes(l.id)){c.dans.push(l.id);touch(c)}}
     }
   }
-  sauver();return [n,ign];
+  sauver();return [n,ign,comp];
 }
 async function importerFichier(fic,remplacer){
   try{
@@ -265,8 +296,8 @@ async function importerFichier(fic,remplacer){
       livres=[];couvs={};sale.clear();saleC.clear();await idbOp('readwrite',s=>s.clear());
     }
     const gardeId=items.length&&items.every(x=>x&&x.id);
-    const [n,ign]=ajouterListe(gardeId?items.map(x=>({...x,id:x.id})):items);
-    return {n,ign};
+    const [n,ign,comp]=ajouterListe(items);
+    return {n,ign,comp};
   }catch(err){alert("Ce fichier n'est pas lisible. Utilise un fichier de sauvegarde (.json) ou un tableau CSV avec au moins la colonne Titre.");return null}
 }
 

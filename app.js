@@ -15,14 +15,9 @@ const sel=(id,vals,actif,tous)=>`<select id="${id}"><option value="">${tous}</op
 const genresUtilises=()=>[...new Set([...GENRES,...livres.flatMap(genresDe)])];
 
 /* ============ Bandeau de livres ============ */
-const CLASSIQUES=['Les Fleurs du mal','Madame Bovary','Le Rouge et le Noir','Les Misérables','L’Étranger','Candide','Germinal','La Peste','Bel-Ami','Les Essais','Phèdre','Le Père Goriot','Illusions perdues','Voyage au bout de la nuit','Les Liaisons dangereuses','Notre-Dame de Paris','Le Horla','Du côté de chez Swann','Le Grand Meaulnes','Thérèse Raquin'];
 function bandeau(){
-  const j=Math.floor(Date.now()/864e5);
-  let titres=livres.map(l=>l.titre).filter(t=>t&&t.length<30);
-  if(titres.length<24)titres=[...titres,...CLASSIQUES];
-  const pris=[...new Set(titres)].sort((x,y)=>hasard(x+j)-hasard(y+j)||fr(x,y));
-  const nb=Math.max(14,Math.floor((innerWidth-20)/23));
-  $('#bandeau').innerHTML=`<div class="rayonbandeau">${pris.slice(0,nb).map((t,i)=>{const h=hasard(t+j%5);return `<div class="tr${i===5?' pen':''}" style="width:${17+h%11}px;height:${58+(h>>3)%42}px;background:${COULEURS[h%8]}">${esc(t)}</div>`}).join('')}</div>`;
+  const src=couvs['__bandeau']||'bandeau.jpg';
+  $('#bandeau').innerHTML=`<div class="photo" style="background-image:url('${src}')"></div>`;
 }
 
 /* ============ Rendu principal ============ */
@@ -36,7 +31,7 @@ function afficher(){
   scrollTo(0,sc);
 }
 function majSync(){
-  const e={ok:'☁️ à jour',attente:'⏳ synchro…',hors:'📴 hors ligne',login:'🔒 code',local:'📱 local'}[etatSync]||'';
+  const e={ok:'☁️ à jour',attente:'⏳ synchro…',hors:'📴 hors ligne',login:'🔒 code',local:'📱 Non synchronisé'}[etatSync]||'';
   const b=$('#sync');if(b){b.textContent=e;b.title=meta.dernierSync?'Dernière synchro : '+new Date(meta.dernierSync).toLocaleString('fr-FR'):''}
 }
 
@@ -57,7 +52,7 @@ const COLS=[['Titre',l=>l.titre],['Auteur',l=>l.auteur],['Genre',l=>l.genre],['�
 function vTous(){
   const items=rechercher(livres).filter(l=>(F.poss==='Tous'||l.possession===F.poss)&&(!F.genre||genresDe(l).includes(F.genre))).sort(parAuteur);
   const n=lim.tous||PAS;
-  return chips([['Tous','Tous'],...POSS.map(p=>[p,p])],F.poss,'poss')+`<div class="reglages">${sel('selGenre',genresUtilises(),F.genre,'Tous les genres')}</div>`+
+  return chips([['Tous','Tous'],...POSS.map(p=>[p,p])],F.poss,'poss')+`<div class="reglages">${sel('selGenre',genresUtilises(),F.genre,'Tous les genres')}</div><p class="note">Touche une ligne pour ouvrir la fiche ; dans la fiche, touche n’importe quel champ (même vide) pour le renseigner.</p>`+
     (items.length?`<div class="tabwrap"><table><thead><tr>${COLS.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${items.slice(0,n).map(l=>`<tr class="cl" data-id="${esc(l.id)}">${COLS.map(c=>`<td>${esc(c[1](l))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`+(items.length>n?`<button class="plus" data-a="plus" data-k="tous">Afficher la suite (${items.length-n})</button>`:''):vide('Aucun livre','Change le filtre ou la recherche.'));
 }
 /* ---- galeries ---- */
@@ -106,16 +101,16 @@ function vPretes(){const items=rechercher(livres.filter(l=>l.pretea)).sort(parTi
 const aComp=l=>l.aCompleter||!l.auteur;
 function vCompleter(){
   const tout=livres.filter(aComp),items=rechercher(tout).sort(parTitre);
-  return `<p class="note">Fiches cochées « À compléter » ou sans auteur.${enLigne()||true?' Le bouton cherche en ligne (ISBN, sinon titre et auteur) et ne remplit que les champs vides.':''}</p>
-  <div class="actions" style="margin-top:0"><button class="plein" data-a="enrichir"${tout.length?'':' disabled'}>✨ Enrichir automatiquement (${tout.length})</button></div><div id="progres" class="note"></div>`+
-    (items.length?paginer(items,'comp',l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)||'<i>auteur manquant</i>'}</div></button>`):vide('Tout est complet','Aucune fiche à compléter.'));
+  return `<div class="intro"><b>À quoi sert cet onglet ?</b> Il réunit les fiches incomplètes (cochées « À compléter », ou sans auteur). Touche un livre pour ouvrir directement son formulaire et le compléter. Ou laisse faire les boutons ✨ : ils cherchent en ligne l’auteur, l’éditeur, le nombre de pages, le résumé, l’ISBN et la couverture, <b>sans jamais écraser</b> ce que tu as déjà rempli.</div>
+  <div class="actions" style="margin-top:0"><button class="plein" data-a="enrichir"${tout.length?'':' disabled'}>✨ Compléter ces ${tout.length} fiches</button><button data-a="enrichirtout">✨ Compléter toute la bibliothèque</button></div><div id="progres" class="note"></div>`+
+    (items.length?paginer(items,'comp',l=>`<button class="lib" data-edit="1" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)||'<i>auteur manquant</i>'}</div></button>`):vide('Tout est complet','Aucune fiche à compléter.'));
 }
 function vMenage(){
   const tout=rechercher(livres),m=new Map();
   for(const l of livres){const k=cle(l);if(!m.has(k))m.set(k,[]);m.get(k).push(l)}
   const doubles=[...m.values()].filter(a=>a.length>1).flat().filter(l=>tout.includes(l));
-  const bloc=(t,items,key)=>`<div class="titrevue"><span>${t}</span><span>${items.length}</span></div>`+(items.length?paginer(items.sort(parTitre),key,l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div></button>`):'<p class="note">Rien à signaler ✔</p>');
-  return bloc('Sans genre',tout.filter(l=>!genresDe(l).length),'mg')+bloc('Sans année de première parution',tout.filter(l=>l.parution===''),'ma')+bloc('Doublons probables (même titre et même auteur)',doubles,'md');
+  const bloc=(t,items,key)=>`<div class="titrevue"><span>${t}</span><span>${items.length}</span></div>`+(items.length?paginer(items.sort(parTitre),key,l=>`<button class="lib" data-edit="1" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div></button>`):'<p class="note">Rien à signaler ✔</p>');
+  return `<div class="intro"><b>Le ménage, c’est le contrôle qualité de ta bibliothèque.</b> Il liste trois choses à vérifier : les livres <b>sans genre</b>, ceux <b>sans année de première parution</b>, et les <b>doublons probables</b> (même titre et même auteur). Touche un livre pour ouvrir son formulaire et le corriger ; rien ne change tant que tu n’as pas enregistré.</div>`+bloc('Sans genre',tout.filter(l=>!genresDe(l).length),'mg')+bloc('Sans année de première parution',tout.filter(l=>l.parution===''),'ma')+bloc('Doublons probables (même titre et même auteur)',doubles,'md');
 }
 
 /* ============ Tableau de bord ============ */
@@ -188,6 +183,7 @@ function vAccueil(){
   <div id="outils">${sauvTxt}
    <div class="boutons"><button data-a="sauvegarder">Sauvegarder (fichier)</button><button data-a="importer">Importer</button><button data-a="csv">Export Excel (CSV)</button><button data-a="modele">Modèle CSV</button></div>
    <div class="boutons"><span style="font-size:14px">Je suis :</span><select id="moi" style="width:auto">${[...new Set([...lec,meta.lecteur].filter(Boolean))].map(n=>`<option ${n===meta.lecteur?'selected':''}>${esc(n)}</option>`).join('')||'<option value="">—</option>'}</select><button data-a="nouveaulecteur">＋ Lecteur</button></div>
+   <div class="boutons"><button data-a="photobandeau">🖼️ Photo d’en-tête</button><button data-a="photoreset">Photo d’origine</button></div>
    <div class="boutons"><button data-a="remplacer" class="danger">Remplacer toute la bibliothèque par un fichier</button></div></div>`;
 }
 function banniere(){
@@ -200,26 +196,46 @@ function banniere(){
 /* ============ Fiche ============ */
 const F_=$('#fiche');
 function ouvrir(html){F_.innerHTML=`<div class="page">${html}</div>`;if(!F_.open)F_.showModal();F_.scrollTop=0}
-const ligneDl=(t,v)=>(v===''||v==null||v===false||(Array.isArray(v)&&!v.length))?'':`<dt>${t}</dt><dd>${v}</dd>`;
+const champ=(l,f,html,vide='à renseigner',bloc=false)=>`<button class="champ${html?'':' vide'}${bloc?' bloc':''}" data-a="champ" data-id="${esc(l.id)}" data-f="${f}">${html||('＋ '+vide)}${html?'<b>✎</b>':''}</button>`;
+const rangee=(t,l,f,html,vide)=>`<dt>${t}</dt><dd>${champ(l,f,html,vide)}</dd>`;
 function voir(id){
   const l=livres.find(x=>x.id===id);if(!l)return;
   const c=couvs[id],ct=contient(l),dd=contenuDans(l);
   const lien=x=>`<a data-id="${esc(x.id)}">${esc(x.titre)}</a>`;
+  const liens=(arr,f,vide)=>arr.map(lien).join('')+champ(l,f,arr.length?'':'',vide).replace('class="champ','class="champ'+(arr.length?' vide':''));
   ouvrir(`<button data-a="fermer">← Retour</button>
-  <div class="tete">${c?`<img class="grande" src="${esc(c)}" alt="">`:''}<div><h2>${esc(l.titre)}${l.coeur?' ❤':''}</h2><div class="auteur">${esc(l.auteur)}</div><div>${badge(l)}</div></div></div>
-  <div class="actions"><button class="plein" data-a="modifier" data-id="${esc(l.id)}">Modifier</button>${l.statut!=='Lu'?`<button data-a="lu" data-id="${esc(l.id)}">✔ Marquer comme lu</button>`:''}<button data-a="coeur" data-id="${esc(l.id)}">${l.coeur?'♡ Retirer le cœur':'❤ Coup de cœur'}</button></div>
+  <div class="tete">${c?`<img class="grande" src="${esc(c)}" alt="">`:''}<div><h2>${esc(l.titre)}${l.coeur?' ❤':''}</h2><div class="auteur">${champ(l,'auteur',esc(l.auteur),'ajouter l’auteur')}</div><div>${badge(l)}</div></div></div>
+  <div class="actions"><button class="plein" data-a="modifier" data-id="${esc(l.id)}">✏️ Modifier la fiche</button>${l.statut!=='Lu'?`<button data-a="lu" data-id="${esc(l.id)}">✔ Marquer comme lu</button>`:''}<button data-a="coeur" data-id="${esc(l.id)}">${l.coeur?'♡ Retirer le cœur':'❤ Coup de cœur'}</button></div>
+  <p class="note">Touche n’importe quelle ligne ci-dessous pour la renseigner ou la corriger.</p>
   <h3>Fiche</h3><dl>
-  ${ligneDl('Genre',genresDe(l).map(esc).join(' · '))}${ligneDl('Note',l.note!==''?esc(l.note)+' / 10':'')}${ligneDl('1ʳᵉ parution',esc(l.parution))}
-  ${ligneDl('Statut',esc(l.statut))}${ligneDl('Lu par',esc(l.luPar.join(', ')))}${ligneDl('Lu le',dateFr(l.luLe))}
-  ${ligneDl('Série',l.serie?esc(l.serie)+(l.tome!==''?' · tome '+esc(l.tome):''):'')}${ligneDl('Éditeur',esc(l.editeur))}${ligneDl('Langue',esc(l.langue))}${ligneDl('Format',esc(l.format))}
-  ${ligneDl('Étagère',esc(l.etagere))}${ligneDl('Prêté à',esc(l.pretea))}${ligneDl('Pages',esc(l.pages))}${ligneDl('Exemplaires',l.exemplaires>1?l.exemplaires:'')}
-  ${ligneDl('Contenu dans',dd.map(lien).join(''))}${ligneDl('Contient',ct.map(lien).join(''))}${ligneDl('ISBN',esc(l.isbn))}${ligneDl('Ajouté',esc(l.via)+(l.ajouteLe?' · '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''))}${l.aCompleter?ligneDl('À compléter','Oui'):''}</dl>
-  <h3>Résumé</h3><div class="texte">${esc(l.resume)||'<i>Pas encore de résumé.</i>'}</div>
-  ${l.notes?`<h3>Mes notes</h3><div class="texte">${esc(l.notes)}</div>`:''}
+  ${rangee('Genre',l,'genre',genresDe(l).map(esc).join(' · '),'choisir un genre')}
+  ${rangee('Note',l,'note',l.note!==''?esc(l.note)+' / 10':'','noter sur 10')}
+  ${rangee('1ʳᵉ parution',l,'parution',esc(l.parution),'année de l’œuvre')}
+  ${rangee('Possession',l,'possession',esc(l.possession))}
+  ${l.possession===P_VEUX||l.souhaitePar?rangee('Souhaité par',l,'souhaitePar',esc(l.souhaitePar),'qui le souhaite ?'):''}
+  ${rangee('Statut',l,'statut',esc(l.statut),'lu, à lire…')}
+  ${rangee('Lu par',l,'luPar',esc(l.luPar.join(', ')),'qui l’a lu ?')}
+  ${rangee('Lu le',l,'luLe',dateFr(l.luLe),'date de fin')}
+  ${rangee('Série',l,'serie',esc(l.serie),'série')}
+  ${rangee('Tome',l,'tome',esc(l.tome),'n° de tome')}
+  ${rangee('Éditeur',l,'editeur',esc(l.editeur),'éditeur')}
+  ${rangee('Langue',l,'langue',esc(l.langue),'langue')}
+  ${rangee('Format',l,'format',esc(l.format),'format')}
+  ${rangee('Étagère',l,'etagere',esc(l.etagere),'où est-il rangé ?')}
+  ${rangee('Prêté à',l,'pretea',esc(l.pretea),'prêté à')}
+  ${rangee('Pages',l,'pages',esc(l.pages),'nombre de pages')}
+  ${rangee('Exemplaires',l,'exemplaires',String(l.exemplaires))}
+  <dt>Contenu dans</dt><dd>${dd.map(lien).join('')}${champ(l,'dans',dd.length?'':'','relier à un coffret')}</dd>
+  ${ct.length||true?`<dt>Contient</dt><dd>${ct.map(lien).join('')}${champ(l,'contient','','ajouter des œuvres')}</dd>`:''}
+  ${rangee('ISBN',l,'isbn',esc(l.isbn),'code-barres')}
+  <dt>Ajouté</dt><dd>${esc(l.via)}${l.ajouteLe?' · '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''}${l.aCompleter?' · 🛠️ à compléter':''}</dd></dl>
+  <h3>Résumé</h3>${champ(l,'resume',esc(l.resume),'ajouter un résumé',true)}
+  <h3>Mes notes</h3>${champ(l,'notes',esc(l.notes),'ajouter des notes',true)}
   <h3>Citations favorites</h3>${l.citations.map((q,i)=>`<blockquote>${esc(q.texte)}<small>${q.page?'p. '+esc(q.page):''} <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button></small></blockquote>`).join('')}
   <textarea id="cit" rows="3" placeholder="Nouvelle citation…"></textarea><input id="page" placeholder="Page (facultatif)" inputmode="numeric" style="margin-top:6px">
   <div class="actions"><button class="plein" data-a="addcit" data-id="${esc(l.id)}">Ajouter la citation</button></div>`);
 }
+async function versBandeau(f){try{const bmp=await createImageBitmap(f),sc=Math.min(1,1200/bmp.width),c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}catch(e){alert('Cette image est illisible.')}}
 async function lecteurActif(){
   if(meta.lecteur)return meta.lecteur;
   const n=(prompt('Quel est ton prénom ? (pour les statistiques de lecture)')||'').trim();
@@ -235,7 +251,8 @@ function chipsLiens(){
 }
 function optionsLivres(){const s=new Map();livres.filter(x=>x.id!==fId).forEach(x=>{let k=x.titre+(x.auteur?' — '+x.auteur:'');while(s.has(k))k+=' ';s.set(k,x.id)});return s}
 let optLivres=new Map();
-function editer(id,pre={}){
+function editer(id,pre={},focus=''){
+  formModifie=false;
   const ex=livres.find(x=>x.id===id);
   const l=ex||{...modele(),titre:pre.titre??$('#q').value,auteur:pre.auteur||'',editeur:pre.editeur||'',pages:pre.pages||'',langue:pre.langue||'',resume:pre.resume||'',isbn:pre.isbn||'',possession:pre.possession||P_AI,via:pre.via||'Manuel',aCompleter:!!pre.aCompleter};
   fId=id||uid();fVia=l.via;couvForm=pre.couverture;
@@ -256,6 +273,7 @@ function editer(id,pre={}){
   <div><label>1ʳᵉ parution (année de l’œuvre)</label><input name="parution" type="number" inputmode="numeric" value="${esc(l.parution)}"></div></div>
   <div class="deux"><div><label>Possession</label><select name="possession">${POSS.map(p=>`<option ${p===l.possession?'selected':''}>${p}</option>`).join('')}</select></div>
   <div><label>Statut de lecture</label><select name="statut"><option value="">—</option>${STATUTS.map(s=>`<option ${s===l.statut?'selected':''}>${s}</option>`).join('')}</select></div></div>
+  <label>Souhaité par (si « Je le veux »)</label><input name="souhaitePar" value="${esc(l.souhaitePar)}">
   <label>Lu par</label><div class="puces" id="pLu">${lec.map(n=>`<button type="button" data-a="puce" data-w="lu" data-v="${esc(n)}" class="${fLuPar.has(n)?'on':''}">${esc(n)}</button>`).join('')}<button type="button" data-a="nouveaulu">＋</button></div>
   <label>Lu le</label><input name="luLe" type="date" value="${esc(l.luLe)}">
   <div class="deux"><div><label>Série</label><input name="serie" list="listeSeries" value="${esc(l.serie)}"><datalist id="listeSeries">${[...new Set(livres.map(x=>x.serie).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
@@ -276,6 +294,14 @@ function editer(id,pre={}){
   <p class="note">Ajouté via : ${esc(l.via)}${l.ajouteLe?' le '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''}</p>
   <div class="actions"><button class="plein">Enregistrer</button>${id?`<button type="button" class="danger" data-a="supprimer" data-id="${esc(id)}">Retirer ce livre</button>`:''}</div></form>`);
   majApercu();chipsLiens();
+  if(focus)setTimeout(()=>focusChamp(focus),60);
+}
+let formModifie=false;
+function focusChamp(f){
+  const cible={genre:'#pGenre',luPar:'#pLu',dans:'#ajDans',contient:'#ajCont'}[f]||`[name=${f}]`;
+  const el=document.querySelector('#form '+cible);if(!el)return;
+  el.scrollIntoView({block:'center'});if(el.focus&&!el.matches('.puces'))el.focus({preventScroll:true});
+  const z=el.matches('.puces')?el:(el.closest('div')||el);z.classList.add('flash');setTimeout(()=>z.classList.remove('flash'),1800);
 }
 async function remplirDepuisISBN(code){
   const m=$('#msgisbn');if(!m)return;
@@ -329,14 +355,19 @@ async function verifier(){
 }
 
 /* ============ Enrichissement automatique ============ */
-async function enrichirTout(){
-  const cible=livres.filter(aComp),z=$('#progres');let ok=0,essais=0;
+let stopEnrich=false;
+async function enrichirTout(tous){
+  const deja=new Set(meta.essais||[]);
+  const cible=(tous?livres.filter(l=>!deja.has(l.id)):livres.filter(aComp)),z=$('#progres');let ok=0,essais=0;stopEnrich=false;
+  if(!cible.length){z.textContent='Rien à faire : toutes les fiches ont déjà été essayées.';return}
   for(const l of cible){
-    z.textContent=`Recherche ${++essais} / ${cible.length}… (${ok} complétée${ok>1?'s':''})`;
-    try{if(await enrichir(l))ok++}catch(e){z.textContent='Pas de réseau : arrêt après '+(essais-1)+' fiche(s). Recommence plus tard.';sauver();afficher();return}
+    if(stopEnrich){break}
+    z.innerHTML=`Recherche ${++essais} / ${cible.length}… (${ok} complétée${ok>1?'s':''}) <button data-a="stopenrich">Arrêter</button>`;
+    try{if(await enrichir(l))ok++;if(tous)meta.essais.push(l.id)}catch(e){z.textContent='Pas de réseau : arrêt après '+(essais-1)+' fiche(s). Relance plus tard, il reprendra là où il s’est arrêté.';sauver();afficher();return}
+    if(essais%20===0)sauver();
     await new Promise(r=>setTimeout(r,250));
   }
-  sauver();afficher();$('#progres').textContent=`Terminé : ${ok} fiche(s) complétée(s) sur ${cible.length}. Les autres n’ont pas été trouvées en ligne.`;
+  sauver();afficher();$('#progres').textContent=(stopEnrich?'Arrêté : ':'Terminé : ')+`${ok} fiche(s) complétée(s) sur ${essais} essayée(s). Les autres n’ont pas été trouvées en ligne.`;
 }
 
 /* ============ Connexion ============ */
@@ -385,18 +416,23 @@ document.addEventListener('click',async e=>{
     case 'csv':exporterCSV();break;
     case 'modele':modeleCSV();break;
     case 'nouveaulecteur':{const n=(prompt('Prénom du lecteur ?')||'').trim();if(n){meta.lecteur=n;sauver();afficher()}}break;
-    case 'enrichir':enrichirTout();break;
+    case 'enrichir':enrichirTout(false);break;
+    case 'enrichirtout':if(confirm('Chercher en ligne les informations manquantes de toute la bibliothèque ? Cela peut prendre plusieurs minutes ; tu peux arrêter à tout moment et reprendre plus tard.'))enrichirTout(true);break;
+    case 'stopenrich':stopEnrich=true;break;
+    case 'champ':editer(id,{},b.dataset.f);break;
+    case 'photobandeau':$('#fichierBandeau').click();break;
+    case 'photoreset':await delCouv('__bandeau');sauver();bandeau();break;
     case 'scanform':{const c=await scanner();if(c)remplirDepuisISBN(c)}break;
     case 'photo':$('#photolivre').click();break;
     case 'chercher':remplirDepuisISBN($('[name=isbn]').value);break;
     case 'retirercouv':couvForm=null;majApercu();break;
     case 'ajouterinfo':F_.close();editer(null,{...dernier,possession:p});break;
-    case 'puce':{const s=w==='genre'?fGenres:fLuPar;s.has(v)?s.delete(v):s.add(v);b.classList.toggle('on')}break;
+    case 'puce':{formModifie=true;const s=w==='genre'?fGenres:fLuPar;s.has(v)?s.delete(v):s.add(v);b.classList.toggle('on')}break;
     case 'nouveaulu':{const n=(prompt('Prénom du lecteur ?')||'').trim();if(n){fLuPar.add(n);const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=n;nb.className='on';nb.textContent=n;b.before(nb)}}break;
-    case 'retirerlien':{const arr=w==='dans'?fDans:fContient;arr.splice(arr.indexOf(id),1);chipsLiens()}break;
+    case 'retirerlien':{formModifie=true;const arr=w==='dans'?fDans:fContient;arr.splice(arr.indexOf(id),1);chipsLiens()}break;
     case 'seconnecter':validerConnexion();break;
     case 'plustardco':$('#connexion').close();break;
-    default:if(id)voir(id);
+    default:if(id){if(b.dataset.edit)editer(id);else voir(id)}
   }
 });
 document.addEventListener('input',e=>{
@@ -421,16 +457,19 @@ document.addEventListener('change',async e=>{
     if(code&&isbnValide(code)){fVia='Photo';await remplirDepuisISBN(code);fVia='Photo'}
     else{const c=await fichierVersImage(fic);if(c&&couvForm===undefined){couvForm=c;majApercu()}fVia='Photo';const f=$('#form');if(f)f.elements.aCompleter.checked=true;$('#msgisbn').textContent='Pas de code-barres lisible : la photo sert de couverture. Remplis le titre (la fiche sera marquée « À compléter »).'}
   }
-  if(t.id==='fichier'||t.id==='fichier2'){const f=t.files[0];t.value='';if(f){const r=await importerFichier(f,t.id==='fichier2');if(r){afficher();alert(`${r.n} livre(s) ajouté(s), ${r.ign} ignoré(s) (déjà présents ou sans titre).`)}}}
+  if(t.id==='fichierBandeau'){const f=t.files[0];t.value='';if(f){const c=await versBandeau(f);if(c){await setCouv('__bandeau',c);sauver();bandeau()}}}
+  if(t.id==='fichier'||t.id==='fichier2'){const f=t.files[0];t.value='';if(f){const r=await importerFichier(f,t.id==='fichier2');if(r){afficher();alert(`${r.n} livre(s) ajouté(s), ${r.comp} fiche(s) existante(s) complétée(s), ${r.ign} inchangé(s) ou ignoré(s).`)}}}
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();
   const r=enregistrer(e.target);if(!r)return;
   const fin=async()=>{if(couvForm===null)await delCouv(r.l.id);else if(typeof couvForm==='string')await setCouv(r.l.id,couvForm);sauver();afficher();voir(r.l.id)};fin();
 });
+for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!==d)return;if(d===F_&&$('#form')&&formModifie&&!confirm('Fermer sans enregistrer les modifications ?'))return;d.close()});
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form'))formModifie=true},true);
 $('#ajouter').onclick=()=>editer();
 $('#scanbtn').onclick=verifier;
-$('#sync').onclick=()=>{if(!enLigne())alert('Mode local : les livres sont seulement sur ce téléphone. Pour les partager entre deux téléphones, renseigne config.js (voir le guide).');else if(etatSync==='login')ouvrirConnexion();else synchroniser()};
+$('#sync').onclick=()=>{if(!enLigne())alert('📱 Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else synchroniser()};
 addEventListener('resize',()=>{bandeau()});
 addEventListener('online',()=>synchroniser());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)synchroniser()});

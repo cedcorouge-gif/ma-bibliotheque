@@ -1,4 +1,4 @@
-const V='biblio-v3',FICHIERS=['./','index.html','style.css','config.js','data.js','app.js','manifest.json','zxing.min.js','icon-180.png','icon-192.png','icon-512.png'];
+const V='biblio-v4',FICHIERS=['./','index.html','bandeau.jpg','style.css','config.js','data.js','app.js','manifest.json','zxing.min.js','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FICHIERS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

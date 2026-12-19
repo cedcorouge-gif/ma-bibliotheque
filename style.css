@@ -8,13 +8,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--bois)}
 button{border:1px solid var(--bois2);background:transparent;border-radius:20px;padding:8px 14px;cursor:pointer}
 .plein{background:var(--bois);color:var(--papier)}
 .danger{color:var(--non);border-color:var(--non)}
-/* bandeau de livres */
-#bandeau{background:linear-gradient(#1f120b,#33200f);padding:calc(10px + env(safe-area-inset-top)) 10px 0;overflow:hidden}
-.rayonbandeau{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:104px;border-bottom:10px solid #7a4b27;box-shadow:0 5px 8px -3px #000a;overflow:hidden}
-.tr{flex:none;writing-mode:vertical-rl;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px;letter-spacing:.04em;color:#f3e3b8;padding:7px 0;border-radius:2px 2px 0 0;box-shadow:inset 3px 0 4px #fff2,inset -3px 0 5px #0006;position:relative;font-variant:small-caps;line-height:1}
-.tr::before,.tr::after{content:"";position:absolute;left:0;right:0;height:5px;border-top:1px solid #d8b25a;border-bottom:1px solid #d8b25a;opacity:.85}
-.tr::before{top:6px}.tr::after{bottom:6px}
-.tr.pen{transform:rotate(-8deg);transform-origin:bottom left;margin-left:8px;margin-right:4px}
+/* bandeau photo */
+#bandeau{height:calc(118px + env(safe-area-inset-top));background:#1f120b;position:relative;overflow:hidden}
+#bandeau .photo{position:absolute;inset:0;background-size:cover;background-position:center 40%;filter:saturate(1.05)}
+#bandeau::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(transparent,#33200f)}
 header{background:linear-gradient(#33200f,var(--bois));color:var(--papier);padding:10px 14px 0;position:sticky;top:0;z-index:5;box-shadow:0 4px 12px #0005}
 .l1{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
 h1{font-size:22px;font-weight:600;color:var(--or)}
@@ -131,3 +128,16 @@ img.mini{width:70px;border-radius:3px;box-shadow:1px 2px 6px #0006;margin:4px 0 
 .scanbas button{color:#fff;border-color:#fff8}
 .scanbas input{margin-bottom:8px}
 #scanmsg{color:#ffb4a6;min-height:1px}
+
+/* champs cliquables dans la fiche */
+dd .champ{border:0;border-radius:6px;background:transparent;padding:2px 6px;margin:-2px -6px;text-align:left;font-size:15px;color:var(--encre);display:inline}
+dd .champ.bloc,.champ.bloc{display:block;width:100%;white-space:pre-wrap;line-height:1.55;margin:0;padding:6px;border-radius:8px}
+.champ.bloc.vide{border:1px dashed #cdbd9d}
+.auteur .champ{border:0;background:transparent;padding:0;font-style:italic;color:var(--gris);font-size:inherit}
+dd .champ:hover{background:#eadfc4}
+dd .champ.vide{color:#a89886;font-style:italic}
+dd .champ b{font-weight:400;color:var(--bois2);margin-left:6px;font-size:13px}
+.intro{background:#fffaf0;border:1px solid #d9c9a6;border-left:4px solid var(--or);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.5;margin-bottom:10px}
+.intro b{color:var(--bois)}
+.flash{outline:3px solid var(--or);outline-offset:3px;border-radius:8px;transition:outline-color 1.5s}
+@media (min-width:700px){dialog::backdrop{background:#0008}}
