@@ -8,6 +8,7 @@ const COULEURS=['#7b2d26','#1f4e5f','#2f5233','#5a3d6b','#8a5a22','#24395c','#6e
 const CFG=window.BIBLIO_CONFIG||{};
 const enLigne=()=>!!(CFG.url&&CFG.key);
 const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
 
 /* ============ Utilitaires ============ */
 const lire=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
