@@ -18,3 +18,7 @@ alter table livres enable row level security;
 alter table couvertures enable row level security;
 create policy "lecteurs connectes" on livres for all to authenticated using (true) with check (true);
 create policy "lecteurs connectes" on couvertures for all to authenticated using (true) with check (true);
+
+-- Droits d'accès via l'API (nécessaires sur les projets récents).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table livres, couvertures to authenticated;
