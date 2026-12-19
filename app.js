@@ -40,7 +40,7 @@ function allerVue(vn){
   afficher();scrollTo(0,y);
 }
 function majSync(){
-  const e={ok:'Synchronisé',attente:'Synchro en cours…',hors:'Hors ligne',login:'Code d’accès',local:'Non synchronisé'}[etatSync]||'';
+  const e={ok:'Synchronisé',attente:'Synchro en cours…',hors:'Hors ligne',login:'Code d’accès',local:'Non synchronisé',erreur:'Erreur de base'}[etatSync]||'';
   const b=$('#sync');if(b){b.textContent=e;b.title=meta.dernierSync?'Dernière synchro : '+new Date(meta.dernierSync).toLocaleString('fr-FR'):''}
 }
 
@@ -551,7 +551,7 @@ for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!=
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form'))formModifie=true},true);
 $('#ajouter').onclick=()=>editer();
 $('#scanbtn').onclick=verifier;
-$('#sync').onclick=()=>{if(!enLigne())alert('Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else synchroniser()};
+$('#sync').onclick=()=>{if(!enLigne())alert('Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else if(etatSync==='erreur'){alert('La base en ligne a refusé la demande.\n\nDétail technique : '+erreurSync+'\n\nEnvoie ce message à Claude.');synchroniser()}else synchroniser()};
 addEventListener('resize',()=>{bandeau()});
 addEventListener('online',()=>synchroniser());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)synchroniser()});

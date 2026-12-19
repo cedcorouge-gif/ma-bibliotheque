@@ -112,7 +112,7 @@ async function fichierVersImage(f){try{return await reduire(await createImageBit
 async function urlVersImage(u){try{const r=await fetch(u,{mode:'cors'});if(!r.ok)return null;const b=await r.blob();if(b.size<600)return null;return await reduire(await createImageBitmap(b))}catch(e){return null}}
 
 /* ============ Synchronisation (Supabase) ============ */
-let session=null,etatSync=enLigne()?'login':'local',enCours=false,tSync=null;
+let erreurSync='',session=null,etatSync=enLigne()?'login':'local',enCours=false,tSync=null;
 try{session=JSON.parse(lire(CLE+'.session','null'))}catch(e){}
 if(session)etatSync='attente';
 const memoSession=()=>ecrire(CLE+'.session',JSON.stringify(session));
@@ -134,7 +134,7 @@ async function rest(chemin,{methode='GET',corps,entetes={}}={}){
   const t=await jeton();if(!t)throw new Error('auth');
   const r=await fetch(CFG.url+'/rest/v1/'+chemin,{method:methode,headers:{apikey:CFG.key,Authorization:'Bearer '+t,'Content-Type':'application/json',...entetes},body:corps?JSON.stringify(corps):undefined});
   if(r.status===401){session=null;memoSession();throw new Error('auth')}
-  if(!r.ok)throw new Error('http '+r.status);
+  if(!r.ok){let m='';try{m=(await r.json()).message||''}catch(e){}const er=new Error('http '+r.status);er.detail=m;throw er}
   const txt=await r.text();return txt?JSON.parse(txt):null;
 }
 function planifierSync(){if(!enLigne()||!session)return;clearTimeout(tSync);tSync=setTimeout(()=>synchroniser(),1500)}
@@ -190,7 +190,9 @@ async function synchroniser(){
     ecrire(CLE,JSON.stringify(livres));ecrire(CLE+'.meta',JSON.stringify({...meta,sale:[...sale],saleC:[...saleC]}));idx=null;
     if(changed&&typeof afficher==='function')afficher();
   }catch(e){
-    etatSync=e.message==='auth'?'login':'hors';
+    /* « hors ligne » seulement si le réseau manque ; sinon la base a répondu par une erreur */
+    etatSync=e.message==='auth'?'login':e.message.startsWith('http')?'erreur':'hors';
+    erreurSync=e.message.startsWith('http')?(e.message+(e.detail?' : '+e.detail:'')):'';
     if(e.message==='auth'&&typeof ouvrirConnexion==='function')ouvrirConnexion();
   }
   enCours=false;majSync();
