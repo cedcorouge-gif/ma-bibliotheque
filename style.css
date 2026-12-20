@@ -208,3 +208,20 @@ html{overflow-y:scroll;scrollbar-gutter:stable}
 .genres .tauteurs td:nth-child(2){width:60%}
 @media (max-width:480px){h1{font-size:16px;letter-spacing:.04em;white-space:nowrap}#sync{font-size:11px;padding:2px 6px}}
 @media (max-width:360px){h1 span{display:none}}
+/* lectures, édition en place */
+ul.lectures{list-style:none;margin:0 0 6px;padding:0}
+ul.lectures li{padding:5px 0;border-bottom:1px solid var(--filet);display:flex;align-items:center;gap:8px}
+ul.lectures li button{margin-left:auto}
+button.mini{font-size:13px;padding:1px 9px;border-radius:2px}
+.encours{margin:6px 0}.encours span{display:inline-flex;gap:6px;align-items:center;background:#ebe1c8;padding:2px 8px;margin:2px 6px 2px 0}
+.ed{background:var(--carte);border:1px solid var(--or);padding:10px 12px;margin:6px 0 10px}
+.ed textarea{min-height:120px;line-height:1.5;font-size:18px}
+.edlec label:first-child{margin-top:0}
+.blocLu{background:#fbf6e8;border:1px solid var(--filet);padding:4px 12px 10px;margin-top:10px}
+blockquote small button{margin-right:4px}
+ul.proches{margin:8px 0 0 20px}
+/* Lectures : 3 colonnes côte à côte, sans défilement horizontal */
+.kanban.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible;scroll-snap-type:none}
+.kanban.trois .col{width:auto;max-width:none;min-width:0;padding:6px}
+.kanban.trois .carte{overflow-wrap:anywhere}
+@media (max-width:600px){.kanban.trois{gap:5px}.kanban.trois .col{padding:4px}.kanban.trois .col h4{font-size:13px;letter-spacing:.02em;margin:2px 2px 6px}.kanban.trois .carte{font-size:13px;padding:5px 6px;line-height:1.25}.kanban.trois .carte small{font-size:11.5px}.kanban.trois .plus{font-size:12px;padding:4px 6px}}

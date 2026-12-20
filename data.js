@@ -49,7 +49,8 @@ function charger(){
     try{const v1=JSON.parse(lire(ANC,'[]'));if(Array.isArray(v1)&&v1.length){livres=v1.map(x=>normaliser(x,{garderId:true}));livres.forEach(l=>{l.maj=Date.now();sale.add(l.id)});}}catch(e){}
   }
   try{const m=JSON.parse(lire(CLE+'.meta','{}'))||{};meta={...meta,...m};(m.sale||[]).forEach(i=>sale.add(i));(m.saleC||[]).forEach(i=>saleC.add(i))}catch(e){}
-  livres=livres.map(l=>({...modele(),...l}));
+  livres=livres.map(l=>migrerLecture({...modele(),...l}));
+  for(const l of livres)if(nettoyerNotes(l))touch(l);
 }
 function sauver(){
   idx=null;meta.modifs=(meta.modifs||0)+1;
@@ -61,7 +62,7 @@ let dernierMaj=0;
 const touch=l=>{dernierMaj=Math.max(Date.now(),dernierMaj+1);l.maj=dernierMaj;sale.add(l.id)};
 
 /* ============ Modèle d'une fiche ============ */
-const modele=()=>({id:'',titre:'',auteur:'',genre:'',coeur:false,note:'',parution:'',possession:P_AI,statut:'',luPar:[],luLe:'',souhaitePar:'',serie:'',tome:'',editeur:'',langue:'',format:'',etagere:'',pretea:'',pages:'',dans:[],exemplaires:1,resume:'',citations:[],notes:'',isbn:'',via:'Manuel',ajouteLe:0,aCompleter:false,maj:0});
+const modele=()=>({id:'',titre:'',auteur:'',genre:'',coeur:false,note:'',parution:'',possession:P_AI,statut:'',luPar:[],luLe:'',souhaitePar:'',serie:'',tome:'',editeur:'',langue:'',format:'',etagere:'',pretea:'',pages:'',dans:[],exemplaires:1,resume:'',citations:[],notes:'',lectures:[],encours:[],isbn:'',via:'Manuel',ajouteLe:0,aCompleter:false,maj:0});
 function normaliser(x,{garderId=false,via='Import'}={}){
   const b=modele(),s=k=>String(x[k]??'').trim();
   b.id=garderId&&x.id?String(x.id):(x.id&&/^[\w-]{6,}$/.test(String(x.id))?String(x.id):uid());
@@ -84,8 +85,42 @@ function normaliser(x,{garderId=false,via='Import'}={}){
   b.via=['Manuel','Photo','ISBN','Import'].includes(x.via)?x.via:via;
   b.ajouteLe=Number(x.ajouteLe)||Date.now();
   b.aCompleter=x.aCompleter===true||/^(true|oui|yes)$/i.test(s('aCompleter'));
+  b.lectures=Array.isArray(x.lectures)?x.lectures.filter(r=>r&&typeof r==='object').map(r=>({qui:String(r.qui||'').trim(),date:parseDate(r.date)})):[];
+  b.encours=Array.isArray(x.encours)?x.encours.map(String).filter(Boolean):[];
   b.maj=Number(x.maj)||0;
+  migrerLecture(b);
   return b;
+}
+/* Lectures : une fiche peut avoir plusieurs lectures (relectures, lecteurs différents).
+   lectures = [{qui, date}] (lectures terminées) ; encours = prénoms qui le lisent en ce moment.
+   luPar / luLe restent comme résumé (tous les lecteurs / date de la dernière lecture). */
+function migrerLecture(l){
+  if(!Array.isArray(l.lectures))l.lectures=[];
+  if(!Array.isArray(l.encours))l.encours=[];
+  if(!l.lectures.length&&l.statut==='Lu'&&(l.luPar.length||l.luLe))l.lectures=(l.luPar.length?l.luPar:['']).map(q=>({qui:q,date:l.luLe||''}));
+  if(!l.encours.length&&l.statut==='En cours'&&l.luPar.length)l.encours=[...l.luPar];
+  return l;
+}
+function majLecture(l){
+  l.lectures.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  l.luPar=[...new Set([...l.lectures.map(r=>r.qui),...l.encours].filter(Boolean))];
+  l.luLe=l.lectures.map(r=>r.date).filter(Boolean).sort().pop()||'';
+  if(l.encours.length)l.statut='En cours';else if(l.lectures.length&&(l.statut===''||l.statut==='À lire'||l.statut==='En cours'))l.statut='Lu';
+  else if(!l.lectures.length&&!l.encours.length&&(l.statut==='Lu'||l.statut==='En cours'))l.statut='';
+}
+/* toutes les lectures de la bibliothèque, une ligne par lecture */
+const toutesLectures=()=>livres.flatMap(l=>l.lectures.map(r=>({l,qui:r.qui,date:r.date})));
+const anneeL=r=>/^\d{4}/.test(r.date||'')?+r.date.slice(0,4):null;
+const moisL=r=>/^\d{4}-\d{2}/.test(r.date||'')?+r.date.slice(5,7):null;
+/* Ancienne version : l'année de parution avait parfois été rangée dans « Mes notes ». On la remet à sa place. */
+function nettoyerNotes(l){
+  if(!l.notes)return false;
+  let annee='';
+  const garde=l.notes.split('\n').filter(ligne=>{
+    const reste=norm(ligne).replace(/\b(1re|1ere|premiere|parution|publication|publie|parue?|en|annee|date|de|d|edition|originale)\b/g,'').replace(/[^0-9a-z]/g,'');
+    if(/^(1[0-9]|20)\d\d$/.test(reste)){annee=reste;return false}return true});
+  if(!annee)return false;
+  l.notes=garde.join('\n').trim();if(l.parution==='')l.parution=+annee;return true;
 }
 
 /* ============ Index de recherche et coffrets ============ */
@@ -154,7 +189,7 @@ async function synchroniser(){
         const i=livres.findIndex(l=>l.id===r.id),loc=i>=0?livres[i]:null;
         if(loc&&sale.has(loc.id)&&loc.maj>=r.updated_at)continue;
         if(r.deleted){if(loc&&loc.maj<=r.updated_at){livres.splice(i,1);sale.delete(r.id);delCouv(r.id,true);changed=true}}
-        else if(!loc||loc.maj<r.updated_at){const b={...modele(),...r.data,id:r.id,maj:r.updated_at};if(loc)livres[i]=b;else livres.push(b);sale.delete(r.id);changed=true}
+        else if(!loc||loc.maj<r.updated_at){const b=migrerLecture({...modele(),...r.data,id:r.id,maj:r.updated_at});if(loc)livres[i]=b;else livres.push(b);sale.delete(r.id);changed=true}
         else if(loc&&loc.maj>r.updated_at&&!sale.has(loc.id)){sale.add(loc.id)}
       }
       const dern=rows[rows.length-1].updated_at;
@@ -162,6 +197,7 @@ async function synchroniser(){
       cur=dern===cur?dern+1:dern;
     }
     meta.cursL=Math.max(meta.cursL,cur);
+    for(const l of livres)if(nettoyerNotes(l)){touch(l);changed=true}
     for(;;){
       const rows=await rest(`couvertures?select=id,data,updated_at&updated_at=gt.${meta.cursC}&order=updated_at.asc&limit=100`);
       if(!rows||!rows.length)break;
@@ -252,6 +288,7 @@ function completerFiche(l,x){
   if(!l.coeur&&x.coeur){l.coeur=true;ch=true}
   if(!l.aCompleter&&x.aCompleter){l.aCompleter=true;ch=true}
   if(!l.luPar.length&&x.luPar.length){l.luPar=[...x.luPar];ch=true}
+  if(!l.lectures.length&&x.lectures&&x.lectures.length){l.lectures=x.lectures.map(r=>({...r}));majLecture(l);ch=true}
   if(l.exemplaires<2&&x.exemplaires>1){l.exemplaires=x.exemplaires;ch=true}
   if(l.possession===P_AI&&x.possession!==P_AI&&!l.ajouteLe){l.possession=x.possession;ch=true}
   if(ch)touch(l);return ch;

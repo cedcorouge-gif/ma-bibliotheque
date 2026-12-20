@@ -84,18 +84,17 @@ function vCitations(){
 }
 function vCoeurs(){
   const items=rechercher(livres.filter(l=>l.coeur)).sort((a,b)=>(b.note===''?-1:b.note)-(a.note===''?-1:a.note)||parTitre(a,b));
-  return `<p class="note">Triés par note décroissante.</p>`+(items.length?galerie(items,'coeurs'):vide('Pas encore de coup de cœur','Ouvre une fiche, modifie-la et coche « Coup de cœur ».'));
+  return `<p class="note">Tes coups de cœur, classés de la meilleure note à la moins bonne (les livres sans note à la fin).</p>`+(items.length?galerie(items,'coeurs'):vide('Pas encore de coup de cœur','Ouvre une fiche, modifie-la et coche « Coup de cœur ».'));
 }
 /* ---- kanban ---- */
 function colonne(titre,items,key){
   const n=lim[key]||30;
-  return `<div class="col"><h4><span>${esc(titre)}</span><span>${items.length}</span></h4>${items.slice(0,n).map(l=>`<button class="carte" data-id="${esc(l.id)}">${esc(l.titre)}<small>${esc(l.auteur)}${l.luPar.length?' · '+esc(l.luPar.join(', ')):''}${l.luLe?' · '+dateFr(l.luLe):''}</small></button>`).join('')}${items.length>n?`<button class="plus" data-a="plus" data-k="${esc(key)}" data-pas="30">+ ${items.length-n} autres</button>`:''}</div>`;
+  return `<div class="col"><h4><span>${esc(titre)}</span><span>${items.length}</span></h4>${items.slice(0,n).map(l=>`<button class="carte" data-id="${esc(l.id)}">${esc(l.titre)}<small>${esc(l.auteur)}${l.luPar.length?' · '+esc(l.luPar.join(', ')):''}${l.luLe?' · '+dateFr(l.luLe):''}${l.lectures.length>1?' · lu '+l.lectures.length+' fois':''}</small></button>`).join('')}${items.length>n?`<button class="plus" data-a="plus" data-k="${esc(key)}" data-pas="30">+ ${items.length-n} autres</button>`:''}</div>`;
 }
 function vLectures(){
   const base=rechercher(livres).sort(parAuteur);
-  const cols=STATUTS.map(s=>colonne(s,base.filter(l=>l.statut===s),'k'+s));
-  const sans=base.filter(l=>!l.statut);
-  return `<div class="chips"><button class="${F.sans?'on':''}" data-a="sans">${F.sans?'Masquer':'Afficher'} les livres sans statut (${sans.length})</button></div><div class="kanban">${(F.sans?[colonne('Sans statut',sans,'ksans')]:[]).concat(cols).join('')}</div>`;
+  const cols=['À lire','En cours','Lu'].map(st=>colonne(st,base.filter(l=>l.statut===st),'k'+st));
+  return `<div class="kanban trois">${cols.join('')}</div>`;
 }
 function vGenres(){
   const base=rechercher(livres).sort(parAuteur),m={};
@@ -124,13 +123,13 @@ function vCompleter(){
   <div class="actions" style="margin-top:0"><button class="plein" data-a="enrichir"${tout.length?'':' disabled'}>Compléter les ${tout.length} fiches incomplètes</button><button data-a="enrichirtout">Compléter toute la bibliothèque</button></div><div id="progres" class="note"></div>`+
   bloc('Fiches incomplètes (marquées « À compléter » ou sans auteur)',base.filter(aComp),'comp')+
   bloc('Sans genre',base.filter(l=>!genresDe(l).length),'mg')+
-  bloc('Lus ou en cours, sans lecteur',base.filter(l=>(l.statut==='Lu'||l.statut==='En cours')&&!l.luPar.length),'ml')+
+  bloc('Lus ou en cours, sans lecteur',base.filter(l=>(l.statut==='Lu'&&(!l.lectures.length||l.lectures.some(r=>!r.qui)))||(l.statut==='En cours'&&!l.encours.length)),'ml')+
   bloc('Doublons probables (même titre et même auteur)',doubles,'md')+
   bloc('Sans année de première parution',base.filter(l=>l.parution===''),'ma');
 }
 
 /* ============ Tableau de bord ============ */
-const lecteurs=()=>[...new Set([...livres.flatMap(l=>l.luPar),meta.lecteur].filter(Boolean))].sort(fr);
+const lecteurs=()=>[...new Set([...livres.flatMap(l=>[...l.luPar,...l.lectures.map(r=>r.qui),...l.encours]),meta.lecteur].filter(Boolean))].sort(fr);
 const coul=i=>`var(--s${(i%8)+1})`;
 const pasAxe=m=>m<=5?1:m<=10?2:m<=25?5:m<=60?10:Math.ceil(m/5/10)*10;
 function graphEmpile(cats,series,etiquettes){
@@ -153,31 +152,30 @@ function vAccueil(){
   const an=new Date().getFullYear(),lec=lecteurs();
   const base=livres.filter(l=>l.possession===dash.poss&&(dash.poss!==P_AI||!l.dans.length)&&(!dash.genre||genresDe(l).includes(dash.genre))&&(!dash.auteur||norm(l.auteur).includes(norm(dash.auteur))));
   const ex=base.reduce((a,l)=>a+l.exemplaires,0);
-  const luAn=livres.filter(l=>anneeDe(l)===an),coeurs=livres.filter(l=>l.coeur);
-  const lus=livres.filter(l=>l.luLe&&anneeDe(l)),luSansDate=livres.filter(l=>l.statut==='Lu'&&!l.luLe).length;
-  const lecteursLu=l=>l.luPar.length?l.luPar:[];
+  /* statistiques fondées sur les lectures : un livre relu, ou lu par deux personnes, compte pour chaque lecture */
+  const R=toutesLectures(),coeurs=livres.filter(l=>l.coeur);
+  const luAn=R.filter(r=>anneeL(r)===an);
   const mois=['J','F','M','A','M','J','J','A','S','O','N','D'],moisLong=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-  const serMois=lec.map((n,k)=>({nom:n,k,v:mois.map((_,m)=>livres.filter(l=>anneeDe(l)===anneeGraph&&moisDe(l)===m+1&&l.luPar.includes(n)).length)}));
-  const sansLecteur=mois.map((_,m)=>livres.filter(l=>anneeDe(l)===anneeGraph&&moisDe(l)===m+1&&!l.luPar.length).length);
+  const serMois=lec.map((n,k)=>({nom:n,k,v:mois.map((_,m)=>R.filter(r=>anneeL(r)===anneeGraph&&moisL(r)===m+1&&r.qui===n).length)}));
+  const sansLecteur=mois.map((_,m)=>R.filter(r=>anneeL(r)===anneeGraph&&moisL(r)===m+1&&!r.qui).length);
   if(sansLecteur.some(Boolean))serMois.push({nom:'Sans lecteur',k:7,v:sansLecteur});
-  const annees=[...new Set(lus.map(anneeDe))].sort();
-  const serAn=lec.map((n,k)=>({nom:n,k,v:annees.map(a=>lus.filter(l=>anneeDe(l)===a&&l.luPar.includes(n)).length)}));
-  const sl=annees.map(a=>lus.filter(l=>anneeDe(l)===a&&!l.luPar.length).length);if(sl.some(Boolean))serAn.push({nom:'Sans lecteur',k:7,v:sl});
-  const totPers=lec.map(n=>({n,an:luAn.filter(l=>l.luPar.includes(n)).length,tout:lus.filter(l=>l.luPar.includes(n)).length}));
+  const totPers=lec.map(n=>({n,an:luAn.filter(r=>r.qui===n).length,tout:R.filter(r=>r.qui===n).length}));
   const maxP=Math.max(1,...totPers.flatMap(p=>[p.an,p.tout]));
   const barres=(cle)=>totPers.map((p,i)=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="width:76px;font-size:14px;overflow:hidden;text-overflow:ellipsis">${esc(p.n)}</span><span style="flex:1;background:#ebe1c8;border-radius:2px;height:16px" data-tip="${esc(p.n)} : ${p[cle]}"><span style="display:block;height:100%;width:${p[cle]/maxP*100}%;background:${coul(i)};border-radius:2px;min-width:${p[cle]?3:0}px"></span></span><b style="width:30px;text-align:right">${p[cle]}</b></div>`).join('');
   /* genres des livres possédés */
   const cg={};for(const l of possedes())(genresDe(l).length?genresDe(l):['Sans genre']).forEach(g=>cg[g]=(cg[g]||0)+1);
   let parts=Object.entries(cg).sort((a,b)=>b[1]-a[1]).map(([nom,n])=>({nom,n}));
-  const bilanHtml=bilan(lus);
+  const bilanHtml=bilan(R);
   const auteursHtml=statAuteurs();
-  const lusAn=lus.filter(l=>anneeDe(l)===anneeGraph).sort((a,b)=>b.luLe.localeCompare(a.luLe));
-  const ligneLu=l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)||'auteur non renseigné'}</div><div class="qui">${l.luPar.length?'Lu par '+esc(l.luPar.join(', ')):'<i>lecteur non renseigné</i>'} · ${dateFr(l.luLe)}</div></button>`;
+  /* une ligne par livre et par date (si deux personnes l'ont fini le même jour, une seule ligne) */
+  const grouper=rs=>{const m=new Map();for(const r of rs){const k=r.l.id+'|'+r.date;if(!m.has(k))m.set(k,{l:r.l,date:r.date,qui:[]});if(r.qui)m.get(k).qui.push(r.qui)}return [...m.values()]};
+  const lusAn=grouper(R.filter(r=>anneeL(r)===anneeGraph)).sort((a,b)=>b.date.localeCompare(a.date));
+  const ligneLu=g=>`<button class="lib" data-id="${esc(g.l.id)}"><b>${esc(g.l.titre)}</b><div class="a">${esc(g.l.auteur)||'auteur non renseigné'}</div><div class="qui">${g.qui.length?'Lu par '+esc(g.qui.join(', ')):'<i>lecteur non renseigné</i>'}${g.date?' · '+dateFr(g.date):''}${g.l.lectures.length>1?' · lu '+g.l.lectures.length+' fois':''}</div></button>`;
   let listeLus='',moisCourant=-1;
-  for(const l of lusAn){const m=moisDe(l)-1;if(m!==moisCourant){moisCourant=m;listeLus+=`<div class="mois">${moisLong[m]}</div>`}listeLus+=ligneLu(l)}
-  const lusSansDate=livres.filter(l=>l.statut==='Lu'&&!l.luLe),enCours=livres.filter(l=>l.statut==='En cours');
+  for(const g of lusAn){const m=moisL(g)-1;if(m!==moisCourant){moisCourant=m;listeLus+=`<div class="mois">${moisLong[m]}</div>`}listeLus+=ligneLu(g)}
+  const lusSansDate=grouper(R.filter(r=>!r.date)),enCours=livres.filter(l=>l.encours.length||l.statut==='En cours');
   const auteurs=[...new Set(livres.map(l=>l.auteur).filter(Boolean))].sort(fr);
-  const aide=!lec.length?`<p class="note">Pour voir les statistiques de lecture : ouvre une fiche, modifie-la, puis remplis « Statut de lecture », « Lu par » et « Lu le ».</p>`:'';
+  const aide=!lec.length?`<p class="note">Pour voir les statistiques de lecture : ouvre une fiche, puis « Marquer comme lu » (qui l’a lu, et quand).</p>`:'';
   const sauvTxt=enLigne()?`<div class="sauv">${etatSync==='ok'?'Synchronisé avec la base en ligne ('+new Date(meta.dernierSync).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+').':etatSync==='login'?'Pas connecté : entre le code d’accès (bouton « Code d’accès » en haut).':'Les modifications partiront dès que la connexion revient.'}</div>`:`<div class="sauv">Mode local : les livres ne sont que sur ce téléphone. ${meta.sauvDate?'Dernière sauvegarde : '+new Date(meta.sauvDate).toLocaleDateString('fr-FR'):'Jamais sauvegardé'}</div>`;
   return banniere()+`
   <div class="tuiles">
@@ -188,8 +186,8 @@ function vAccueil(){
    <div class="tuile"><div class="n">${coeurs.length}</div><div class="t">coups de cœur ♥</div></div>
   </div>${aide}
   <div class="carton genres"><h3>Livres possédés par genre</h3>${parts.length?`<p class="note">${possedes().length} livres possédés. Un livre de plusieurs genres compte dans chacun. Touche un genre pour voir ses livres.</p><table class="tauteurs"><thead><tr><th>Genre</th><th>Livres</th></tr></thead><tbody>${parts.map(p=>`<tr><td><button class="nomaut" data-a="genre" data-v="${esc(p.nom)}">${esc(p.nom)}</button></td><td><span class="jauge"><i style="width:${p.n/parts[0].n*100}%"></i></span>${p.n}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Rien à afficher.</p>'}</div>
-  ${bilanHtml}<div class="carton lus"><h3>Livres lus en ${anneeGraph} (${lusAn.length})</h3>${lusAn.length?listeLus:'<p class="note">Aucun livre lu cette année-là. Change d’année avec ◀ ▶ dans le bilan.</p>'}${lusSansDate.length?`<div class="mois">Lus, sans date (${lusSansDate.length})</div>${lusSansDate.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.luPar.length?'Lu par '+esc(l.luPar.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}`:''}</div>
-  ${enCours.length?`<div class="carton lus"><h3>En cours de lecture (${enCours.length})</h3>${enCours.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.luPar.length?'Lu par '+esc(l.luPar.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}</div>`:''}
+  ${bilanHtml}<div class="carton lus"><h3>Livres lus en ${anneeGraph} (${lusAn.length})</h3>${lusAn.length?listeLus:'<p class="note">Aucun livre lu cette année-là. Change d’année avec ◀ ▶ dans le bilan.</p>'}${lusSansDate.length?`<div class="mois">Lus, sans date (${lusSansDate.length})</div>${lusSansDate.map(ligneLu).join('')}`:''}</div>
+  ${enCours.length?`<div class="carton lus"><h3>En cours de lecture (${enCours.length})</h3>${enCours.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.encours.length?'Lu par '+esc(l.encours.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}</div>`:''}
   <div class="carton"><h3>Livres lus par mois</h3><div class="nav"><button data-a="annee" data-d="-1" aria-label="Année précédente">◀</button><b>${anneeGraph}</b><button data-a="annee" data-d="1" aria-label="Année suivante">▶</button></div>${graphEmpile(mois,serMois,moisLong)}${legende(serMois)}</div>
   <div class="carton"><h3>Lectures par personne</h3>${lec.length?`<b style="font-size:14px">Cette année (${an})</b>${barres('an')}<b style="font-size:14px;display:block;margin-top:10px">Depuis le début</b>${barres('tout')}`:'<p class="note">Aucun lecteur renseigné.</p>'}</div>
   ${auteursHtml}
@@ -197,7 +195,8 @@ function vAccueil(){
   <h4>Au quotidien</h4><ul>
    <li><b>Chercher un livre (« est-ce que je l’ai ? ») :</b> tape dans la barre de recherche en haut (titre, auteur, ou œuvre d’un coffret) : les résultats s’affichent aussitôt. Le bouton à droite de la barre scanne un code-barres avec l’appareil photo.</li>
    <li><b>Ajouter un livre :</b> bouton « Ajouter un livre » (à la main, par scan ISBN, ou en photographiant le code-barres). Pour des tranches de livres : envoie la photo à Claude, qui prépare un fichier à importer ici.</li>
-   <li><b>Lecture :</b> ouvre la fiche, puis « En cours de lecture » ou « Marquer comme lu ». On te demande toujours <b>qui</b> lit le livre, pour les statistiques par personne. Ajoute ensuite la note /10 et le coup de cœur.</li>
+   <li><b>Lecture :</b> ouvre la fiche, puis « En cours de lecture » ou « Marquer comme lu » : on choisit <b>qui</b> et <b>quand</b>. Un livre peut être lu plusieurs fois et par plusieurs personnes : chaque lecture s’ajoute à la rubrique « Lectures » de la fiche et compte dans les statistiques.</li>
+   <li><b>Résumé, notes, citations :</b> dans la fiche, touche la rubrique et écris ; c’est enregistré au fil de la frappe. Chaque citation se modifie ou se supprime.</li>
    <li><b>Coffrets :</b> dans la fiche d’un livre, « Contenu dans » / « Contient » relient les œuvres.</li>
    <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Le même onglet liste aussi les livres sans genre, sans année, lus sans lecteur, et les doublons probables.</li></ul>
   <h4>Partager la bibliothèque entre appareils (Supabase)</h4>
@@ -220,35 +219,38 @@ function vAccueil(){
    <div class="boutons"><button data-a="remplacer" class="danger">Remplacer toute la bibliothèque par un fichier</button></div></div>`;
 }
 /* ---- Bilan de l'année (suit l'année choisie avec ◀ ▶) ---- */
-function bilan(lus){
+function bilan(R){
   const A=anneeGraph,nav=`<div class="nav"><button data-a="annee" data-d="-1" aria-label="Année précédente">◀</button><b>${anneeGraph}</b><button data-a="annee" data-d="1" aria-label="Année suivante">▶</button></div>`;
-  const ici=lus.filter(l=>anneeDe(l)===A);
+  const ici=R.filter(r=>anneeL(r)===A);
   if(!ici.length)return `<div class="carton bilan"><h3>Bilan de l’année</h3>${nav}<p class="note" style="text-align:center">Aucune lecture datée en ${A}.</p></div>`;
-  const pages=ici.reduce((a,l)=>a+(+l.pages||0),0),sansPages=ici.filter(l=>!(+l.pages)).length;
-  const notes=ici.filter(l=>l.note!=='').sort((a,b)=>b.note-a.note),top=notes[0];
-  const coeurs=ici.filter(l=>l.coeur);
-  const avant=new Set(lus.filter(l=>anneeDe(l)<A).map(l=>norm(l.auteur)).filter(Boolean));
-  const decouverts=[...new Set(ici.map(l=>l.auteur).filter(a=>a&&!avant.has(norm(a))))].sort(fr);
-  const cg={};ici.forEach(l=>genresDe(l).forEach(g=>cg[g]=(cg[g]||0)+1));const gTop=Object.entries(cg).sort((a,b)=>b[1]-a[1])[0];
-  const parP={};ici.forEach(l=>(l.luPar.length?l.luPar:['Sans lecteur']).forEach(n=>parP[n]=(parP[n]||0)+1));
+  const livresAn=[...new Map(ici.map(r=>[r.l.id,r.l])).values()];
+  const pages=ici.reduce((a,r)=>a+(+r.l.pages||0),0),sansPages=ici.filter(r=>!(+r.l.pages)).length;
+  const top=livresAn.filter(l=>l.note!=='').sort((a,b)=>b.note-a.note)[0];
+  const coeurs=livresAn.filter(l=>l.coeur);
+  const avant=new Set(R.filter(r=>anneeL(r)!==null&&anneeL(r)<A).map(r=>norm(r.l.auteur)).filter(Boolean));
+  const decouverts=[...new Set(livresAn.map(l=>l.auteur).filter(a=>a&&!avant.has(norm(a))))].sort(fr);
+  const cg={};livresAn.forEach(l=>genresDe(l).forEach(g=>cg[g]=(cg[g]||0)+1));const gTop=Object.entries(cg).sort((a,b)=>b[1]-a[1])[0];
+  const parP={};ici.forEach(r=>{const n=r.qui||'Sans lecteur';parP[n]=(parP[n]||0)+1});
+  const relus=livresAn.filter(l=>l.lectures.filter(r=>anneeL(r)===A).length>1||l.lectures.some(r=>anneeL(r)!==null&&anneeL(r)<A)).length;
   const t=(n,lib)=>`<div class="chiffre"><b>${n}</b><span>${lib}</span></div>`;
   const lien=l=>`<a data-id="${esc(l.id)}">${esc(l.titre)}</a>`;
   return `<div class="carton bilan"><h3>Bilan de l’année</h3>${nav}
-   <div class="chiffres">${t(ici.length,'livre'+(ici.length>1?'s':'')+' lu'+(ici.length>1?'s':''))}${t(pages.toLocaleString('fr-FR'),'pages lues')}${t(decouverts.length,'auteur'+(decouverts.length>1?'s':'')+' découvert'+(decouverts.length>1?'s':''))}${t(coeurs.length,'coup'+(coeurs.length>1?'s':'')+' de cœur')}</div>
+   <div class="chiffres">${t(ici.length,'lecture'+(ici.length>1?'s':''))}${t(pages.toLocaleString('fr-FR'),'pages lues')}${t(decouverts.length,'auteur'+(decouverts.length>1?'s':'')+' découvert'+(decouverts.length>1?'s':''))}${t(coeurs.length,'coup'+(coeurs.length>1?'s':'')+' de cœur')}</div>
    <dl>
     <dt>Par lecteur</dt><dd>${Object.entries(parP).map(([n,k])=>esc(n)+' : '+k).join(' · ')}</dd>
+    ${relus?`<dt>Relectures</dt><dd>${relus} livre${relus>1?'s':''} relu${relus>1?'s':''}</dd>`:''}
     ${top?`<dt>Meilleure note</dt><dd>${lien(top)} <span class="pill">${esc(top.note)}/10</span></dd>`:''}
     ${coeurs.length?`<dt>Coups de cœur</dt><dd>${coeurs.map(lien).join('')}</dd>`:''}
     ${gTop?`<dt>Genre dominant</dt><dd>${esc(gTop[0])} (${gTop[1]})</dd>`:''}
     ${decouverts.length?`<dt>Découverts</dt><dd>${decouverts.map(esc).join(', ')}</dd>`:''}
-   </dl>${sansPages?`<p class="note">${sansPages} livre(s) lu(s) sans nombre de pages ne comptent pas dans le total.</p>`:''}</div>`;
+   </dl>${sansPages?`<p class="note">${sansPages} lecture(s) de livres sans nombre de pages ne comptent pas dans le total.</p>`:''}</div>`;
 }
 /* ---- Statistiques par auteur ---- */
 let tousAuteurs=false;
 function statAuteurs(){
   const m=new Map();
   for(const l of livres){if(!l.auteur)continue;const k=norm(l.auteur);if(!m.has(k))m.set(k,{nom:l.auteur,poss:0,veux:0,lus:0});const a=m.get(k);
-    if(l.possession===P_AI&&!l.dans.length)a.poss++;if(l.possession===P_VEUX)a.veux++;if(l.statut==='Lu')a.lus++}
+    if(l.possession===P_AI&&!l.dans.length)a.poss++;if(l.possession===P_VEUX)a.veux++;if(l.lectures.length)a.lus++}
   const liste=[...m.values()].filter(a=>a.poss||a.lus||a.veux).sort((a,b)=>b.poss-a.poss||b.lus-a.lus||fr(a.nom,b.nom));
   if(!liste.length)return '';
   const n=tousAuteurs?liste.length:10,max=Math.max(1,...liste.map(a=>a.poss));
@@ -268,6 +270,42 @@ const F_=$('#fiche');
 function ouvrir(html){F_.innerHTML=`<div class="page">${html}</div>`;if(!F_.open)F_.showModal();F_.scrollTop=0}
 const champ=(l,f,html,vide='à renseigner',bloc=false)=>`<button class="champ${html?'':' vide'}${bloc?' bloc':''}" data-a="champ" data-id="${esc(l.id)}" data-f="${f}">${html||('+ '+vide)}${html?'<b>✎</b>':''}</button>`;
 const rangee=(t,l,f,html,vide)=>`<dt>${t}</dt><dd>${champ(l,f,html,vide)}</dd>`;
+/* ---- édition en place (résumé, notes, citations, lectures) : tout est enregistré au fil de la frappe ---- */
+let edition=null,tSauve=null;
+const editeurTexte=v=>`<div class="ed"><textarea class="edtexte" rows="5">${esc(v)}</textarea><div class="actions" style="margin-top:8px"><button class="plein" data-a="okTexte">Terminé</button><button data-a="annulerTexte">Annuler</button></div><p class="note">Enregistré automatiquement pendant que tu écris.</p></div>`;
+function blocTexte(l,k,titre,vide){
+  const ouvert=edition&&edition.id===l.id&&edition.k===k;
+  return `<h3>${titre}</h3>`+(ouvert?editeurTexte(l[k]):`<button class="champ bloc${l[k]?'':' vide'}" data-a="edtexte" data-k="${k}" data-id="${esc(l.id)}">${l[k]?esc(l[k])+'<b>✎</b>':'+ '+vide}</button>`);
+}
+function choixLecteur(defaut){
+  const lec=lecteurs();
+  return `<select id="edQui">${lec.map(n=>`<option ${n===defaut?'selected':''}>${esc(n)}</option>`).join('')}<option value="__autre"${lec.length?'':' selected'}>Autre personne…</option></select><input id="edAutre" placeholder="Prénom" style="margin-top:6px;${lec.length?'display:none':''}">`;
+}
+function blocLectures(l){
+  const k=edition&&edition.id===l.id?edition.k:'';
+  const ligne=(r,i)=>`<li>${r.qui?esc(r.qui):'<i>lecteur non renseigné</i>'}${r.date?' · '+dateFr(r.date):' · <i>date inconnue</i>'} <button class="mini" data-a="suplecture" data-i="${i}" data-id="${esc(l.id)}" aria-label="Supprimer cette lecture">✕</button></li>`;
+  const ed=k==='lecture'||k==='encours'?`<div class="ed edlec"><label>${k==='lecture'?'Qui l’a lu ?':'Qui le lit en ce moment ?'}</label>${choixLecteur(edition.qui||meta.lecteur)}${k==='lecture'?`<label>Terminé le</label><input id="edDate" type="date" value="${aujourdhui()}">`:''}<div class="actions"><button class="plein" data-a="oklecture">${k==='lecture'?'Ajouter cette lecture':'Valider'}</button><button data-a="annulerTexte">Annuler</button></div></div>`:'';
+  return `<h3 id="hLectures">Lectures</h3>
+  ${l.lectures.length?`<ul class="lectures">${l.lectures.map(ligne).join('')}</ul>`:'<p class="note">Pas encore lu.</p>'}
+  ${l.encours.length?`<p class="encours">En cours : ${l.encours.map(n=>`<span>${esc(n)} <button class="mini" data-a="finlecture" data-v="${esc(n)}" data-id="${esc(l.id)}">Terminé</button> <button class="mini" data-a="supencours" data-v="${esc(n)}" data-id="${esc(l.id)}" aria-label="Retirer">✕</button></span>`).join(' ')}</p>`:''}
+  ${ed||`<div class="actions" style="margin-top:6px"><button data-a="edlecture" data-k="lecture" data-id="${esc(l.id)}">+ Ajouter une lecture</button></div>`}`;
+}
+function sauverTexte(){
+  if(!edition||!edition.k||!['resume','notes','cit'].includes(edition.k))return;
+  const ta=$('.edtexte');if(!ta)return;const l=livres.find(x=>x.id===edition.id);if(!l)return;const v=ta.value;
+  if(edition.k==='cit'){if(edition.i===-1){if(!v.trim())return;l.citations.push({texte:v,page:''});edition.i=l.citations.length-1}else if(l.citations[edition.i])l.citations[edition.i].texte=v}
+  else l[edition.k]=v;
+  touch(l);clearTimeout(tSauve);tSauve=setTimeout(()=>sauver(),700);
+}
+function fermerEdition(garder=true){
+  const l=edition&&livres.find(x=>x.id===edition.id);
+  if(l&&['resume','notes','cit'].includes(edition.k)){
+    if(!garder){if(edition.k==='cit'){if(edition.i>=0&&edition.orig===undefined)l.citations.splice(edition.i,1);else if(edition.i>=0)l.citations[edition.i].texte=edition.orig}else l[edition.k]=edition.orig}
+    if(edition.k==='cit'){l.citations=l.citations.filter(c=>c.texte.trim());}else l[edition.k]=l[edition.k].trim();
+    touch(l);clearTimeout(tSauve);sauver();
+  }
+  edition=null;
+}
 function voir(id){
   const l=livres.find(x=>x.id===id);if(!l)return;
   const c=couvs[id],ct=contient(l),dd=contenuDans(l);
@@ -275,7 +313,7 @@ function voir(id){
   const liens=(arr,f,vide)=>arr.map(lien).join('')+champ(l,f,arr.length?'':'',vide).replace('class="champ','class="champ'+(arr.length?' vide':''));
   ouvrir(`<button data-a="fermer">← Retour</button>
   <div class="tete">${c?`<img class="grande" src="${esc(c)}" alt="">`:''}<div><h2>${esc(l.titre)}${l.coeur?' ♥':''}</h2><div class="auteur">${champ(l,'auteur',esc(l.auteur),'ajouter l’auteur')}</div><div>${badge(l)}</div></div></div>
-  <div class="actions"><button class="plein" data-a="modifier" data-id="${esc(l.id)}">Modifier la fiche</button>${l.statut!=='Lu'&&l.statut!=='En cours'?`<button data-a="encours" data-id="${esc(l.id)}">En cours de lecture</button>`:''}${l.statut!=='Lu'?`<button data-a="lu" data-id="${esc(l.id)}">✔ Marquer comme lu</button>`:''}<button data-a="coeur" data-id="${esc(l.id)}">${l.coeur?'♡ Retirer le cœur':'♥ Coup de cœur'}</button></div>
+  <div class="actions"><button class="plein" data-a="modifier" data-id="${esc(l.id)}">Modifier la fiche</button><button data-a="edlecture" data-k="encours" data-id="${esc(l.id)}">En cours de lecture</button><button data-a="edlecture" data-k="lecture" data-id="${esc(l.id)}">✔ ${l.lectures.length?'Je l’ai relu':'Marquer comme lu'}</button><button data-a="coeur" data-id="${esc(l.id)}">${l.coeur?'♡ Retirer le cœur':'♥ Coup de cœur'}</button></div>
   <p class="note">Touche n’importe quelle ligne ci-dessous pour la renseigner ou la corriger.</p>
   <h3>Fiche</h3><dl>
   ${rangee('Genre',l,'genre',genresDe(l).map(esc).join(' · '),'choisir un genre')}
@@ -283,9 +321,7 @@ function voir(id){
   ${rangee('Première parution',l,'parution',esc(l.parution),'année de l’œuvre')}
   ${rangee('Possession',l,'possession',esc(l.possession))}
   ${l.possession===P_VEUX||l.souhaitePar?rangee('Souhaité par',l,'souhaitePar',esc(l.souhaitePar),'qui le souhaite ?'):''}
-  ${rangee('Statut',l,'statut',esc(l.statut),'lu, à lire…')}
-  ${rangee('Lu par',l,'luPar',esc(l.luPar.join(', ')),'qui l’a lu ?')}
-  ${rangee('Lu le',l,'luLe',dateFr(l.luLe),'date de fin')}
+  ${rangee('Statut',l,'statut',esc(l.statut),'à lire, abandonné…')}
   ${rangee('Série',l,'serie',esc(l.serie),'série')}
   ${rangee('Tome',l,'tome',esc(l.tome),'n° de tome')}
   ${rangee('Éditeur',l,'editeur',esc(l.editeur),'éditeur')}
@@ -299,11 +335,11 @@ function voir(id){
   ${ct.length||true?`<dt>Contient</dt><dd>${ct.map(lien).join('')}${champ(l,'contient','','ajouter des œuvres')}</dd>`:''}
   ${rangee('ISBN',l,'isbn',esc(l.isbn),'code-barres')}
   <dt>Ajouté</dt><dd>${esc(l.via)}${l.ajouteLe?' · '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''}${l.aCompleter?' · à compléter':''}</dd></dl>
-  <h3>Résumé</h3>${champ(l,'resume',esc(l.resume),'ajouter un résumé',true)}
-  <h3>Mes notes</h3>${champ(l,'notes',esc(l.notes),'ajouter des notes',true)}
-  <h3>Citations favorites</h3>${l.citations.map((q,i)=>`<blockquote>${esc(q.texte)}<small>${q.page?'p. '+esc(q.page):''} <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button></small></blockquote>`).join('')}
-  <textarea id="cit" rows="3" placeholder="Nouvelle citation…"></textarea><input id="page" placeholder="Page (facultatif)" inputmode="numeric" style="margin-top:6px">
-  <div class="actions"><button class="plein" data-a="addcit" data-id="${esc(l.id)}">Ajouter la citation</button></div>`);
+  ${blocLectures(l)}
+  ${blocTexte(l,'resume','Résumé','ajouter un résumé')}
+  ${blocTexte(l,'notes','Mes notes','ajouter mes notes')}
+  <h3>Citations favorites</h3>${l.citations.map((q,i)=>edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===i?editeurTexte(q.texte):`<blockquote>${esc(q.texte)}<small><button data-a="edtexte" data-k="cit" data-i="${i}" data-id="${esc(l.id)}">Modifier</button> <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button></small></blockquote>`).join('')}
+  ${edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===-1?editeurTexte(''):`<button class="champ bloc vide" data-a="edtexte" data-k="cit" data-i="-1" data-id="${esc(l.id)}">+ ajouter une citation</button>`}`);
 }
 async function versBandeau(f){try{const bmp=await createImageBitmap(f),sc=Math.min(1,1200/bmp.width),c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}catch(e){alert('Cette image est illisible.')}}
 async function lecteurActif(){
@@ -313,7 +349,7 @@ async function lecteurActif(){
 }
 
 /* ============ Formulaire ============ */
-let couvForm,fGenres,fLuPar,fDans,fContient,fId,fVia;
+let couvForm,fGenres,fLuPar,fDans,fContient,fId,fVia,fResume='',fLectures=0,fEncours=0,fStatutInit='';
 function majApercu(){const el=$('#apercu');if(!el)return;const c=couvForm===null?null:(couvForm??couvs[fId]);el.innerHTML=c?`<img class="mini" src="${esc(c)}" alt="">`:''}
 function chipsLiens(){
   const p=index().parId,h=(arr,w)=>arr.map(i=>p.get(i)).filter(Boolean).map(x=>`<button type="button" data-a="retirerlien" data-w="${w}" data-id="${esc(x.id)}">${esc(x.titre)} ✕</button>`).join('');
@@ -326,12 +362,12 @@ function editer(id,pre={},focus=''){
   const ex=livres.find(x=>x.id===id);
   const l=ex||{...modele(),titre:pre.titre??$('#q').value,auteur:pre.auteur||'',editeur:pre.editeur||'',pages:pre.pages||'',langue:pre.langue||'',resume:pre.resume||'',isbn:pre.isbn||'',possession:pre.possession||P_AI,via:pre.via||'Manuel',aCompleter:!!pre.aCompleter};
   fId=id||uid();fVia=l.via;couvForm=pre.couverture;
-  fGenres=new Set(genresDe(l));fLuPar=new Set(l.luPar);
+  fGenres=new Set(genresDe(l));fLuPar=new Set();fResume=l.resume||'';fLectures=l.lectures.length;fStatutInit=l.statut;fEncours=l.encours.length;
   fDans=[...l.dans];fContient=ex?contient(ex).map(x=>x.id):[];
   optLivres=optionsLivres();
-  const lec=[...new Set([...lecteurs(),...l.luPar])];
+  const lec=lecteurs();
   ouvrir(`<button data-a="fermer">← Annuler</button><h2>${id?'Modifier':'Nouveau livre'}</h2>
-  <form id="form" data-id="${esc(id||'')}">
+  <form id="form" data-fid="${esc(id||'')}">
   <div class="actions" style="margin-top:14px"><button type="button" data-a="scanform">Scanner le code-barres</button><button type="button" data-a="photo">Photo du livre</button></div>
   <input type="file" id="photolivre" accept="image/*" capture="environment" hidden>
   <label>ISBN (code-barres)</label><div class="rangee"><input name="isbn" inputmode="numeric" value="${esc(l.isbn)}"><button type="button" data-a="chercher">Chercher</button></div><div id="msgisbn"></div>
@@ -343,9 +379,13 @@ function editer(id,pre={},focus=''){
   <div><label>Première parution (année de l’œuvre)</label><input name="parution" type="number" inputmode="numeric" value="${esc(l.parution)}"></div></div>
   <div class="deux"><div><label>Possession</label><select name="possession">${POSS.map(p=>`<option ${p===l.possession?'selected':''}>${p}</option>`).join('')}</select></div>
   <div><label>Statut de lecture</label><select name="statut"><option value="">—</option>${STATUTS.map(s=>`<option ${s===l.statut?'selected':''}>${s}</option>`).join('')}</select></div></div>
+  <div id="blocLu" class="blocLu" ${l.statut==='Lu'||l.statut==='En cours'?'':'hidden'}>
+   <label id="lblLu">${l.statut==='En cours'?'Qui le lit en ce moment ?':'Qui l’a lu ?'}</label>
+   <p class="note" id="noteLu">${l.lectures.length?`Déjà lu ${l.lectures.length} fois (voir « Lectures » dans la fiche). Choisis un prénom seulement pour ajouter une nouvelle lecture.`:''}</p>
+   <div class="puces" id="pLu">${lec.map(n=>`<button type="button" data-a="puce" data-w="lu" data-v="${esc(n)}">${esc(n)}</button>`).join('')}<button type="button" data-a="nouveaulu">＋ Autre personne</button></div>
+   <div id="dateLu" ${l.statut==='En cours'?'hidden':''}><label>Terminé le</label><input name="luDate" type="date" value="${aujourdhui()}"></div>
+   <div id="msglecteur"></div></div>
   <label>Souhaité par (si « Je le veux »)</label><input name="souhaitePar" value="${esc(l.souhaitePar)}">
-  <label>Lu par (obligatoire si « En cours » ou « Lu »)</label><div class="puces" id="pLu">${lec.map(n=>`<button type="button" data-a="puce" data-w="lu" data-v="${esc(n)}" class="${fLuPar.has(n)?'on':''}">${esc(n)}</button>`).join('')}<button type="button" data-a="nouveaulu">＋</button></div>
-   <div id="msglecteur"></div><label>Lu le</label><input name="luLe" type="date" value="${esc(l.luLe)}">
   <div class="deux"><div><label>Série</label><input name="serie" list="listeSeries" value="${esc(l.serie)}"><datalist id="listeSeries">${[...new Set(livres.map(x=>x.serie).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>
   <div><label>Tome</label><input name="tome" type="number" inputmode="numeric" value="${esc(l.tome)}"></div></div>
   <label>Éditeur</label><input name="editeur" value="${esc(l.editeur)}">
@@ -357,8 +397,7 @@ function editer(id,pre={},focus=''){
   <div><label>Prêté à</label><input name="pretea" value="${esc(l.pretea)}"></div></div>
   <label>Contenu dans (coffret ou recueil)</label><div class="puces" id="lDans"></div><input id="ajDans" list="listeLivres" placeholder="Chercher un titre…"><datalist id="listeLivres">${[...optLivres.keys()].map(k=>`<option value="${esc(k)}">`).join('')}</datalist>
   <label>Contient (œuvres de ce coffret)</label><div class="puces" id="lCont"></div><input id="ajCont" list="listeLivres" placeholder="Chercher un titre…">
-  <label>Résumé</label><textarea name="resume" rows="4">${esc(l.resume)}</textarea>
-  <label>Mes notes</label><textarea name="notes" rows="3">${esc(l.notes)}</textarea>
+  <p class="note">Le résumé, tes notes, tes citations et l’historique des lectures se remplissent directement dans la fiche, après l’enregistrement.</p>
   <label>Couverture</label><div id="apercu"></div><input type="file" id="photocouv" accept="image/*"><div class="actions" style="margin-top:8px"><button type="button" data-a="retirercouv">Retirer la couverture</button></div>
   <label class="ck"><input type="checkbox" name="aCompleter" ${l.aCompleter?'checked':''}> À compléter (fiche à enrichir)</label>
   <p class="note">Ajouté via : ${esc(l.via)}${l.ajouteLe?' le '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''}</p>
@@ -383,18 +422,27 @@ async function remplirDepuisISBN(code){
   let info;try{info=await chercherISBN(isbn)}catch(e){if($('#msgisbn'))$('#msgisbn').textContent=avert+'Pas de réseau : remplis le titre à la main.';return}
   if(!$('#form'))return;
   if(!info){$('#msgisbn').textContent=avert+'Livre introuvable en ligne : remplis le titre à la main.';return}
-  for(const k of ['titre','auteur','resume','editeur','pages'])if(f.elements[k]&&!String(f.elements[k].value).trim()&&info[k])f.elements[k].value=info[k];
+  for(const k of ['titre','auteur','editeur','pages'])if(f.elements[k]&&!String(f.elements[k].value).trim()&&info[k])f.elements[k].value=info[k];
+  if(!fResume&&info.resume)fResume=info.resume;
   if(!f.elements.langue.value&&info.langue)f.elements.langue.value=info.langue;
   if(info.couverture&&couvForm===undefined&&!couvs[fId]){couvForm=info.couverture;majApercu()}
   f.elements.titre.dispatchEvent(new Event('input',{bubbles:true}));
-  $('#msgisbn').textContent=avert+'✓ Trouvé : '+info.titre;
+  const pr=!deja&&memesTitres(info.titre,info.auteur).filter(x=>x.id!==fId)[0];
+  $('#msgisbn').textContent=avert+'✓ Trouvé : '+info.titre+(pr?` — ⚠ tu as déjà ce titre : « ${pr.titre} »${pr.auteur?' de '+pr.auteur:''} (autre édition).`:'');
 }
 function enregistrer(f){
   const d=Object.fromEntries(new FormData(f));
   const titre=d.titre.trim();if(!titre)return null;
-  let l=livres.find(x=>x.id===f.dataset.id),nouveau=false;
+  let l=livres.find(x=>x.id===f.dataset.fid),nouveau=false;
   if(!l){l={...modele(),id:fId,via:fVia,ajouteLe:Date.now()};livres.push(l);nouveau=true}
-  Object.assign(l,normaliser({...d,id:l.id,coeur:!!d.coeur,aCompleter:!!d.aCompleter,genre:[...fGenres],luPar:[...fLuPar],dans:fDans,citations:l.citations,via:l.via,ajouteLe:l.ajouteLe},{garderId:true}));
+  const st=d.statut;delete d.luDate;
+  Object.assign(l,normaliser({...d,id:l.id,coeur:!!d.coeur,aCompleter:!!d.aCompleter,genre:[...fGenres],luPar:l.luPar,luLe:l.luLe,resume:l.resume||fResume,notes:l.notes,lectures:l.lectures,encours:l.encours,dans:fDans,citations:l.citations,via:l.via,ajouteLe:l.ajouteLe},{garderId:true}));
+  /* lecture ajoutée depuis le formulaire */
+  const date=f.elements.luDate?f.elements.luDate.value:'';
+  if(st==='Lu'){for(const q of fLuPar)if(!l.lectures.some(r=>r.qui===q&&r.date===date))l.lectures.push({qui:q,date});l.encours=l.encours.filter(n=>!fLuPar.has(n))}
+  else if(st==='En cours'){for(const q of fLuPar)if(!l.encours.includes(q))l.encours.push(q)}
+  else l.encours=[];
+  majLecture(l);l.statut=st||l.statut;if(st==='Lu'&&l.encours.length&&!fLuPar.size)l.encours=[];
   /* « Contient » : on met à jour la liste dans chaque autre fiche */
   for(const b of livres){if(b===l)continue;const a=b.dans.includes(l.id),v=fContient.includes(b.id);
     if(v&&!a){b.dans.push(l.id);touch(b)}else if(!v&&a){b.dans=b.dans.filter(x=>x!==l.id);touch(b)}}
@@ -402,6 +450,29 @@ function enregistrer(f){
 }
 
 /* ============ Vérification en librairie ============ */
+/* Retrouver un même titre dans une autre édition (ISBN différent) : on compare les titres sans sous-titre,
+   sans articles ni ponctuation, et l'auteur quand on le connaît. Les œuvres rangées dans un coffret comptent. */
+const MOTS_VIDES=new Set(['le','la','les','l','un','une','des','de','du','d','et','a','au','aux','en','the','of','an','tome','t','vol','volume','roman','edition','poche']);
+const coeurTitre=t=>norm(String(t||'').split(/\s[:–—-]\s|\s?\(|\s?\[|\.\s/)[0]);
+const motsTitre=t=>coeurTitre(t).split(' ').filter(m=>m&&!MOTS_VIDES.has(m)&&!/^\d+$/.test(m));
+function memesTitres(titre,auteur){
+  const c=coeurTitre(titre),m=motsTitre(titre),na=norm(nomAuteur(auteur));
+  if(!c)return [];
+  const res=[];
+  for(const l of livres){
+    const lc=coeurTitre(l.titre),lm=motsTitre(l.titre);if(!lc)continue;
+    let score=0;
+    if(lc===c)score=3;
+    else if(Math.min(lc.length,c.length)>=6&&(lc.startsWith(c)||c.startsWith(lc)))score=2;
+    else if(m.length&&lm.length&&Math.min(m.length,lm.length)>=2&&(m.every(x=>lm.includes(x))||lm.every(x=>m.includes(x))))score=1;
+    if(!score)continue;
+    const la=norm(nomAuteur(l.auteur));
+    if(na&&la&&na!=='\uffff'&&la!=='\uffff'){if(la===na||norm(l.auteur).includes(na)||norm(auteur).includes(la))score+=2;else score-=2}
+    if(score>=2)res.push({l,score});
+  }
+  return res.sort((a,b)=>b.score-a.score).map(x=>x.l).slice(0,3);
+}
+const ouSeTrouve=l=>{const d=contenuDans(l);return d.length?` (dans « ${esc(d[0].titre)} »)`:''};
 const resultat=(cls,titre,corps,boutons='')=>`<button data-a="fermer">← Fermer</button><div class="resultat ${cls}"><h2>${titre}</h2>${corps}</div><div class="actions">${boutons}</div>`;
 async function verifier(){
   const code=await scanner();if(!code)return;
@@ -417,10 +488,10 @@ async function verifier(){
   try{info=await chercherISBN(isbn)}catch(e){ouvrir(resultat('maybe','Pas de réseau','Impossible d’identifier ce livre sans connexion.<br>Cherche-le par son titre dans la barre de recherche.'));return}
   dernier=info?{...info,isbn,via:'ISBN'}:{isbn,via:'ISBN'};
   if(!info){ouvrir(resultat('maybe','Livre introuvable en ligne',`ISBN ${isbn}. Vérifie dans ta bibliothèque par le titre, ou ajoute-le à la main.`,`<button class="plein" data-a="ajouterinfo" data-p="${P_AI}">Ajouter quand même</button>`));return}
-  const t=norm(info.titre);
-  const proche=livres.find(l=>{const n=norm(l.titre);return n&&t&&(n===t||(Math.min(n.length,t.length)>=5&&(n.startsWith(t)||t.startsWith(n))))});
+  const proches=memesTitres(info.titre,info.auteur),proche=proches[0];
   const detail=`« ${esc(info.titre)} »${info.auteur?' de '+esc(info.auteur):''}.`;
-  if(proche)ouvrir(resultat(proche.possession===P_VEUX?'maybe':'ok',proche.possession===P_VEUX?'☆ Probablement dans tes envies':'✔ Probablement déjà chez toi',`${detail}<br>Dans ta bibliothèque : « ${esc(proche.titre)} » (ISBN non enregistré).`,`<button class="plein" data-id="${esc(proche.id)}">Voir la fiche</button><button data-a="ajouterinfo" data-p="${P_AI}">C’est un autre livre : l’ajouter</button>`));
+  if(proche){const veux=proches.every(x=>x.possession===P_VEUX);
+    ouvrir(resultat(veux?'maybe':'ok',veux?'☆ Ce titre est dans tes envies':'✔ Tu as déjà ce titre',`${detail}<br>Pas cette édition (ISBN différent), mais tu possèdes :<ul class="proches">${proches.map(x=>`<li>« ${esc(x.titre)} »${x.auteur?' de '+esc(x.auteur):''}${ouSeTrouve(x)}${x.possession!==P_AI?' · '+esc(x.possession):''}</li>`).join('')}</ul>`,`<button class="plein" data-id="${esc(proche.id)}">Voir la fiche</button><button data-a="ajouterinfo" data-p="${P_AI}">C’est un autre livre : l’ajouter</button>`))}
   else ouvrir(resultat('non','✘ Pas dans ta bibliothèque',detail,`<button class="plein" data-a="ajouterinfo" data-p="${P_AI}">Je l’achète : l’ajouter</button><button data-a="ajouterinfo" data-p="${P_VEUX}">☆ Aux envies</button>`));
 }
 
@@ -468,15 +539,25 @@ document.addEventListener('click',async e=>{
   if(dposs){dash.poss=dposs;afficher();return}
   switch(a){
     case 'fermer':F_.close();break;
-    case 'modifier':editer(id);break;
+    case 'modifier':if(edition)fermerEdition();editer(id);break;
     case 'supprimer':if(confirm('Retirer ce livre, ses notes et citations ?')){
       livres=livres.filter(l=>l.id!==id);livres.forEach(l=>{if(l.dans.includes(id)){l.dans=l.dans.filter(x=>x!==id);touch(l)}});
       meta.sup[id]=Date.now();sale.delete(id);delCouv(id);sauver();F_.close();afficher()}break;
-    case 'addcit':{const t=$('#cit').value.trim();if(!t)return;const l=livres.find(x=>x.id===id);l.citations.push({texte:t,page:$('#page').value.trim()});touch(l);sauver();voir(id)}break;
-    case 'suppcit':if(confirm('Supprimer cette citation ?')){const l=livres.find(x=>x.id===id);l.citations.splice(+i,1);touch(l);sauver();voir(id)}break;
-    case 'lu':{const n=await lecteurActif(),l=livres.find(x=>x.id===id);if(!n){alert('Pour marquer un livre comme lu, il faut dire qui l’a lu.');break}l.statut='Lu';if(!l.luLe)l.luLe=aujourdhui();if(n&&!l.luPar.includes(n))l.luPar.push(n);touch(l);sauver();voir(id);afficher()}break;
-    case 'encours':{const n=await lecteurActif(),l=livres.find(x=>x.id===id);if(!n){alert('Pour marquer un livre comme en cours, il faut dire qui le lit.');break}l.statut='En cours';if(!l.luPar.includes(n))l.luPar.push(n);touch(l);sauver();voir(id);afficher()}break;
-    case 'coeur':{const l=livres.find(x=>x.id===id);l.coeur=!l.coeur;touch(l);sauver();voir(id);afficher()}break;
+    case 'edtexte':{if(edition)fermerEdition();const l=livres.find(x=>x.id===id);const ix=i===undefined?undefined:+i;edition={id,k:b.dataset.k,i:ix,orig:b.dataset.k==='cit'?(ix>=0?l.citations[ix].texte:undefined):l[b.dataset.k]};voir(id);const ta=$('.edtexte');if(ta){ta.scrollIntoView({block:'center'});ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}}break;
+    case 'okTexte':{const k=edition&&edition.id;fermerEdition(true);if(k){voir(k);afficher()}}break;
+    case 'annulerTexte':{const k=edition&&edition.id;fermerEdition(false);if(k)voir(k)}break;
+    case 'edlecture':{if(edition)fermerEdition();edition={id,k:b.dataset.k,qui:b.dataset.v};voir(id);const h=$('#hLectures');if(h)h.scrollIntoView({block:'start'})}break;
+    case 'finlecture':{if(edition)fermerEdition();edition={id,k:'lecture',qui:v};voir(id);$('#hLectures').scrollIntoView({block:'start'})}break;
+    case 'oklecture':{const l=livres.find(x=>x.id===edition.id);let qui=$('#edQui').value;if(qui==='__autre')qui=$('#edAutre').value.trim();
+      if(!qui){alert('Indique qui a lu (ou lit) ce livre.');break}
+      if(edition.k==='lecture'){const date=$('#edDate').value;if(!l.lectures.some(r=>r.qui===qui&&r.date===date))l.lectures.push({qui,date});l.encours=l.encours.filter(n=>n!==qui);if(l.statut!=='Abandonné')l.statut=l.encours.length?'En cours':'Lu'}
+      else{if(!l.encours.includes(qui))l.encours.push(qui);l.statut='En cours'}
+      if(!meta.lecteur){meta.lecteur=qui}
+      majLecture(l);touch(l);sauver();const k=l.id;edition=null;voir(k);afficher()}break;
+    case 'suplecture':if(confirm('Supprimer cette lecture ?')){const l=livres.find(x=>x.id===id);l.lectures.splice(+i,1);majLecture(l);touch(l);sauver();voir(id);afficher()}break;
+    case 'supencours':{const l=livres.find(x=>x.id===id);l.encours=l.encours.filter(n=>n!==v);majLecture(l);touch(l);sauver();voir(id);afficher()}break;
+    case 'suppcit':if(confirm('Supprimer cette citation ?')){if(edition)fermerEdition();const l=livres.find(x=>x.id===id);l.citations.splice(+i,1);touch(l);sauver();voir(id)}break;
+    case 'coeur':{if(edition)fermerEdition();const l=livres.find(x=>x.id===id);l.coeur=!l.coeur;touch(l);sauver();voir(id);afficher()}break;
     case 'plus':lim[k]=(lim[k]||(b.dataset.pas?30:PAS))+(+p||+b.dataset.pas||PAS);afficher();break;
     case 'sans':F.sans=!F.sans;afficher();break;
     case 'annee':anneeGraph+=+d;afficher();break;
@@ -493,7 +574,7 @@ document.addEventListener('click',async e=>{
     case 'genre':$('#q').value='';if(v==='Sans genre'){allerVue('completer');break}allerVue('tous');F.poss=P_AI;F.genre=v;afficher();break;
     case 'tousauteurs':tousAuteurs=!tousAuteurs;afficher();break;
     case 'stopenrich':stopEnrich=true;break;
-    case 'champ':editer(id,{},b.dataset.f);break;
+    case 'champ':if(edition)fermerEdition();editer(id,{},b.dataset.f);break;
     case 'photobandeau':$('#fichierBandeau').click();break;
     case 'photoreset':await delCouv('__bandeau');sauver();bandeau();break;
     case 'scanform':{const c=await scanner();if(c)remplirDepuisISBN(c)}break;
@@ -502,7 +583,7 @@ document.addEventListener('click',async e=>{
     case 'retirercouv':couvForm=null;majApercu();break;
     case 'ajouterinfo':F_.close();editer(null,{...dernier,possession:p});break;
     case 'puce':{formModifie=true;const s=w==='genre'?fGenres:fLuPar;s.has(v)?s.delete(v):s.add(v);b.classList.toggle('on')}break;
-    case 'nouveaulu':{const n=(prompt('Prénom du lecteur ?')||'').trim();if(n){fLuPar.add(n);const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=n;nb.className='on';nb.textContent=n;b.before(nb)}}break;
+    case 'nouveaulu':{const n=(prompt('Prénom de la personne ?')||'').trim();if(n){fLuPar.add(n);const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=n;nb.className='on';nb.textContent=n;b.before(nb)}}break;
     case 'retirerlien':{formModifie=true;const arr=w==='dans'?fDans:fContient;arr.splice(arr.indexOf(id),1);chipsLiens()}break;
     case 'seconnecter':validerConnexion();break;
     case 'plustardco':$('#connexion').close();break;
@@ -510,25 +591,28 @@ document.addEventListener('click',async e=>{
   }
 });
 document.addEventListener('input',e=>{
+  if(e.target.classList&&e.target.classList.contains('edtexte'))sauverTexte();
+  if(e.target.id==='edQui'||e.target.id==='edAutre'){}
   if(e.target.id==='q'){if(vue==='accueil'&&e.target.value.trim())vue='recherche';else if(vue==='recherche'&&!e.target.value.trim())vue='accueil';lim={};afficher()}
-  if(e.target.name==='titre'){const t=norm(e.target.value),d=t&&livres.find(l=>l.id!==fId&&norm(l.titre)===t);$('#doublon').textContent=d?`Tu as déjà « ${d.titre} »${d.auteur?' de '+d.auteur:''}.`:''}
+  if(e.target.name==='titre'){const f=e.target.form,d=memesTitres(e.target.value,f&&f.elements.auteur?f.elements.auteur.value:'').filter(l=>l.id!==fId)[0];$('#doublon').textContent=d?`Tu as déjà « ${d.titre} »${d.auteur?' de '+d.auteur:''}.`:''}
   if(e.target.id==='dAuteur'){dash.auteur=e.target.value;clearTimeout(window._ta);window._ta=setTimeout(()=>{const p=e.target.selectionStart;afficher();const n=$('#dAuteur');if(n){n.focus();n.setSelectionRange(p,p)}},350)}
   if(e.target.id==='ajDans'||e.target.id==='ajCont'){const id=optLivres.get(e.target.value);if(id){const arr=e.target.id==='ajDans'?fDans:fContient;if(!arr.includes(id))arr.push(id);e.target.value='';chipsLiens()}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code')validerConnexion()});
 document.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.id==='edQui'){$('#edAutre').style.display=t.value==='__autre'?'':'none';if(t.value==='__autre')$('#edAutre').focus()}
   if(t.id==='selGenre'){F.genre=t.value;afficher()}
   if(t.id==='selStatut'){F.statut=t.value;afficher()}
   if(t.id==='selEtagere'){F.etagere=t.value;afficher()}
   if(t.id==='dGenre'){dash.genre=t.value;afficher()}
   if(t.id==='moi'){meta.lecteur=t.value;sauver()}
-  if(t.name==='statut'&&t.value==='Lu'){const f=t.form;if(f&&!f.elements.luLe.value)f.elements.luLe.value=aujourdhui()}
-  if(t.name==='statut'&&(t.value==='Lu'||t.value==='En cours')&&!fLuPar.size){
-    /* on propose d'office le lecteur courant ; sinon on demande qui */
-    const n=meta.lecteur||(await lecteurActif());
-    if(n){fLuPar.add(n);if(![...$$('#pLu [data-v]')].some(x=>x.dataset.v===n)){const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=n;nb.textContent=n;$('#pLu [data-a=nouveaulu]').before(nb)}
-      $$('#pLu [data-v]').forEach(x=>x.classList.toggle('on',fLuPar.has(x.dataset.v)))}
+  if(t.name==='statut'){
+    const lu=t.value==='Lu',ec=t.value==='En cours';$('#blocLu').hidden=!(lu||ec);$('#dateLu').hidden=!lu;
+    $('#lblLu').textContent=ec?'Qui le lit en ce moment ?':'Qui l’a lu ?';
+    const deja=lu?fLectures>0:ec?fEncours>0:true;
+    if((lu||ec)&&!fLuPar.size&&!deja&&meta.lecteur){fLuPar.add(meta.lecteur);if(![...$$('#pLu [data-v]')].some(x=>x.dataset.v===meta.lecteur)){const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=meta.lecteur;nb.textContent=meta.lecteur;$('#pLu [data-a=nouveaulu]').before(nb)}}
+    $$('#pLu [data-v]').forEach(x=>x.classList.toggle('on',fLuPar.has(x.dataset.v)));
   }
   if(t.id==='photocouv'){const fic=t.files[0];if(fic){const c=await fichierVersImage(fic);if(c){couvForm=c;majApercu()}}}
   if(t.id==='photolivre'){
@@ -543,12 +627,14 @@ document.addEventListener('change',async e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault();
   const st=e.target.elements.statut.value;
-  if((st==='Lu'||st==='En cours')&&!fLuPar.size){$('#msglecteur').textContent='Indique qui '+(st==='Lu'?'a lu':'lit')+' ce livre : choisis un prénom (ou ajoute-le avec « + ») avant d’enregistrer.';focusChamp('luPar');return}
+  const dejaOk=st==='Lu'?fLectures>0:st==='En cours'?fEncours>0:true;
+  if((st==='Lu'||st==='En cours')&&!fLuPar.size&&!dejaOk){$('#msglecteur').textContent='Indique qui '+(st==='Lu'?'a lu':'lit')+' ce livre : choisis un prénom (ou « Autre personne ») avant d’enregistrer.';focusChamp('luPar');return}
   const r=enregistrer(e.target);if(!r)return;
   const fin=async()=>{if(couvForm===null)await delCouv(r.l.id);else if(typeof couvForm==='string')await setCouv(r.l.id,couvForm);sauver();afficher();voir(r.l.id)};fin();
 });
 for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!==d)return;if(d===F_&&$('#form')&&formModifie&&!confirm('Fermer sans enregistrer les modifications ?'))return;d.close()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form'))formModifie=true},true);
+F_.addEventListener('close',()=>{if(edition)fermerEdition();afficher()});
 $('#ajouter').onclick=()=>editer();
 $('#scanbtn').onclick=verifier;
 $('#sync').onclick=()=>{if(!enLigne())alert('Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else if(etatSync==='erreur'){alert('La base en ligne a refusé la demande.\n\nDétail technique : '+erreurSync+'\n\nEnvoie ce message à Claude.');synchroniser()}else synchroniser()};
