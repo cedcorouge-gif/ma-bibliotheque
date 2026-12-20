@@ -423,7 +423,7 @@ async function remplirDepuisISBN(code){
   m.textContent=avert+'Recherche…';
   let info;try{info=await chercherISBN(isbn)}catch(e){if($('#msgisbn'))$('#msgisbn').textContent=avert+'Pas de réseau : remplis le titre à la main.';return}
   if(!$('#form'))return;
-  if(!info){$('#msgisbn').textContent=avert+'Livre introuvable en ligne : remplis le titre à la main.';return}
+  if(!info){$('#msgisbn').textContent=avert+'Livre introuvable en ligne ('+diagTexte()+') : remplis le titre à la main.';return}
   for(const k of ['titre','auteur','editeur','pages'])if(f.elements[k]&&!String(f.elements[k].value).trim()&&info[k])f.elements[k].value=info[k];
   if(!fResume&&info.resume)fResume=info.resume;
   if(!f.elements.langue.value&&info.langue)f.elements.langue.value=info.langue;
@@ -489,7 +489,7 @@ async function verifier(){
   let info;
   try{info=await chercherISBN(isbn)}catch(e){ouvrir(resultat('maybe','Pas de réseau','Impossible d’identifier ce livre sans connexion.<br>Cherche-le par son titre dans la barre de recherche.'));return}
   dernier=info?{...info,isbn,via:'ISBN'}:{isbn,via:'ISBN'};
-  if(!info){ouvrir(resultat('maybe','Livre introuvable en ligne',`ISBN ${isbn}. Vérifie dans ta bibliothèque par le titre, ou ajoute-le à la main.`,`<button class="plein" data-a="ajouterinfo" data-p="${P_AI}">Ajouter quand même</button>`));return}
+  if(!info){ouvrir(resultat('maybe','Livre introuvable en ligne',`ISBN ${isbn}.<br><small class="diag">${esc(diagTexte())}</small><br>Vérifie dans ta bibliothèque en tapant le titre dans la barre de recherche, ou ajoute-le à la main.`,`<button class="plein" data-a="ajouterinfo" data-p="${P_AI}">Ajouter quand même</button>`));return}
   const proches=memesTitres(info.titre,info.auteur),proche=proches[0];
   const detail=`« ${esc(info.titre)} »${info.auteur?' de '+esc(info.auteur):''}.`;
   if(proche){const veux=proches.every(x=>x.possession===P_VEUX);
@@ -523,7 +523,7 @@ async function inventaire(){
     const choixLivre=l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${ouSeTrouve(l)}${l.isbn?`<small>a déjà un ISBN (${esc(l.isbn)}) : il sera remplacé</small>`:''}</button>`;
     ouvrir(`<p class="invtitre">Inventaire · ISBN ${isbn}</p>
       ${info?`<div class="tete">${info.couverture?`<img class="grande" src="${esc(info.couverture)}" alt="">`:''}<div><h2 style="font-size:26px">${esc(info.titre)}</h2><div class="auteur">${esc(info.auteur||'')}</div><p class="note">${[info.editeur,info.pages?info.pages+' pages':''].filter(Boolean).map(esc).join(' · ')}</p></div></div>`
-        :`<h2 style="font-size:26px">${reseau?'Livre introuvable en ligne':'Pas de réseau'}</h2><p class="note">Choisis la fiche à la main ci-dessous${reseau?'':', ou réessaie plus tard'}.</p>`}
+        :`<h2 style="font-size:26px">${reseau?'Livre introuvable en ligne':'Pas de réseau'}</h2><p class="note">${reseau?esc(diagTexte())+'<br>':''}Choisis la fiche à la main ci-dessous${reseau?'':', ou réessaie plus tard'}.</p>`}
       ${cands.length?`<h3>${cands.length>1?'Lequel est-ce ?':'Est-ce bien ce livre ?'}</h3>${cands.map(choixLivre).join('')}`:info?'<p class="note">Aucune fiche de ta bibliothèque ne semble correspondre.</p>':''}
       <h3>${cands.length?'Une autre fiche ?':'Chercher la fiche'}</h3><input id="invq" placeholder="Titre ou auteur…" value=""><div id="invres"></div>
       <div class="actions">${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button>`:''}<button data-a="invpasser">Passer</button><button data-a="invfin">Terminer</button></div>`);

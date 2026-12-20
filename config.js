@@ -3,5 +3,7 @@
 window.BIBLIO_CONFIG = {
   url: 'https://efrszraxjbjzaaqkgukv.supabase.co',
   key: 'sb_publishable_Bl2w0bhuz8qQWFpKaraAlw_MjB6khS_',
-  email: 'lecteurs@ma-bibliotheque.app'
+  email: 'lecteurs@ma-bibliotheque.app',
+  /* facultatif : clé Google (API « Books ») si Google Livres refuse les demandes ; laisser vide sinon */
+  googleKey: ''
 };

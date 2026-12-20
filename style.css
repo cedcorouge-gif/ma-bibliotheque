@@ -238,3 +238,4 @@ button.choix{display:block;width:100%;text-align:left;background:var(--carte);bo
 button.choix b{font-family:var(--titre);font-size:19px;color:var(--vert)}
 button.choix small{display:block;color:var(--non);font-size:13px}
 button.choix:hover{background:#fbf3d9}
+small.diag{display:block;font-size:13px;color:var(--gris);margin:4px 0}

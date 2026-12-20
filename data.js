@@ -357,13 +357,58 @@ function infoGoogle(v){
     resume:String(v.description||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(),
     url:v.imageLinks?.thumbnail?.replace('http:','https:').replace('&edge=curl','')};
 }
+/* Recherche en ligne d'un ISBN : plusieurs sources, de la plus riche à la plus complète pour les livres français.
+   diagISBN garde l'état de chaque source pour expliquer un échec (quota, absent, inaccessible). */
+let diagISBN=[];
+const PAYS={fre:'Français',fra:'Français',eng:'Anglais',ger:'Allemand',deu:'Allemand',spa:'Espagnol',ita:'Italien'};
+async function srcGoogle(isbn){
+  const k=(window.BIBLIO_CONFIG||{}).googleKey;
+  const r=await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn+'&maxResults=1'+(k?'&key='+encodeURIComponent(k):''));
+  if(r.status===429||r.status===403)return {etat:'quota'};
+  if(!r.ok)return {etat:'erreur '+r.status};
+  const it=(await r.json()).items?.[0];
+  if(!it)return {etat:'absent'};
+  let v=it.volumeInfo;
+  /* la fiche abrégée n'a parfois pas tout : on lit la fiche complète du volume */
+  if(!v.description||!v.pageCount){try{const r2=await fetch('https://www.googleapis.com/books/v1/volumes/'+it.id+(k?'?key='+encodeURIComponent(k):''));if(r2.ok)v={...v,...(await r2.json()).volumeInfo}}catch(e){}}
+  return v?.title?{etat:'ok',info:infoGoogle(v)}:{etat:'absent'};
+}
+async function srcOpenLibrary(isbn){
+  const r=await fetch('https://openlibrary.org/api/books?bibkeys=ISBN:'+isbn+'&format=json&jscmd=data');
+  if(!r.ok)return {etat:'erreur '+r.status};
+  const v=(await r.json())['ISBN:'+isbn];
+  if(v?.title)return {etat:'ok',info:{titre:v.title+(v.subtitle?' : '+v.subtitle:''),auteur:(v.authors||[]).map(a=>a.name).join(', '),resume:'',editeur:(v.publishers||[])[0]?.name||'',pages:v.number_of_pages||'',langue:'',isbn:'',url:v.cover?.medium}};
+  const r2=await fetch('https://openlibrary.org/search.json?isbn='+isbn+'&fields=title,author_name,publisher,number_of_pages_median,language&limit=1');
+  if(!r2.ok)return {etat:'absent'};
+  const d=(await r2.json()).docs?.[0];
+  return d?.title?{etat:'ok',info:{titre:d.title,auteur:(d.author_name||[]).join(', '),resume:'',editeur:(d.publisher||[])[0]||'',pages:d.number_of_pages_median||'',langue:PAYS[(d.language||[])[0]]||'',isbn:'',url:''}}:{etat:'absent'};
+}
+/* Bibliothèque nationale de France : la plus complète pour les livres publiés en France */
+async function srcBnF(isbn){
+  const q=encodeURIComponent(`bib.isbn all "${isbn}"`);
+  const r=await fetch('https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query='+q+'&recordSchema=dublincore&maximumRecords=1');
+  if(!r.ok)return {etat:'erreur '+r.status};
+  const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+  const tous=n=>[...x.getElementsByTagNameNS('*',n)].map(e=>e.textContent.trim());
+  const t=tous('title')[0];if(!t)return {etat:'absent'};
+  const titre=t.split(' / ')[0].replace(/\s*\[[^\]]*\]\s*/g,' ').trim();
+  const auteurs=tous('creator').filter(c=>!/traduct|illustr|préfac|éditeur scientifique/i.test(c)).map(c=>{const m=c.replace(/\s*\(.*$/,'').replace(/\.\s*Auteur.*$/,'').split(',').map(z=>z.trim());return m.length>1?m[1]+' '+m[0]:m[0]});
+  const fmt=tous('format').join(' '),pages=(fmt.match(/(\d+)\s*p\./)||[])[1]||'';
+  const ed=(tous('publisher')[0]||'').replace(/\s*\(.*$/,'');
+  const lg=tous('language')[0]||'';
+  return {etat:'ok',info:{titre,auteur:auteurs.slice(0,2).join(', '),resume:'',editeur:ed,pages:pages?+pages:'',langue:PAYS[lg]||'',isbn:'',url:''}};
+}
 async function chercherISBN(isbn){
-  let info=null,reseau=false;
-  try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn+'&maxResults=1');
-    if(r.ok){reseau=true;const v=(await r.json()).items?.[0]?.volumeInfo;if(v?.title)info=infoGoogle(v)}}catch(e){}
-  if(!info){try{const r=await fetch('https://openlibrary.org/api/books?bibkeys=ISBN:'+isbn+'&format=json&jscmd=data');
-    if(r.ok){reseau=true;const v=(await r.json())['ISBN:'+isbn];
-      if(v?.title)info={titre:v.title,auteur:(v.authors||[]).map(a=>a.name).join(', '),resume:'',editeur:(v.publishers||[])[0]?.name||'',pages:v.number_of_pages||'',langue:'',isbn:'',url:v.cover?.medium}}}catch(e){}}
+  diagISBN=[];let info=null,reseau=false;
+  for(const [nom,f] of [['Google Livres',srcGoogle],['BnF',srcBnF],['Open Library',srcOpenLibrary]]){
+    let res;try{res=await f(isbn);reseau=true}catch(e){res={etat:'inaccessible'}}
+    diagISBN.push({nom,etat:res.etat});
+    if(res.info){
+      if(!info)info=res.info;
+      else for(const k of ['auteur','editeur','pages','langue','resume','url'])if(!info[k]&&res.info[k])info[k]=res.info[k];
+      if(info.resume&&info.pages&&info.editeur)break;
+    }
+  }
   if(!info&&!reseau)throw new Error('reseau');
   if(!info)return null;
   if(!info.isbn)info.isbn=isbn;
@@ -371,6 +416,7 @@ async function chercherISBN(isbn){
   if(c)info.couverture=c;
   return info;
 }
+const diagTexte=()=>diagISBN.map(d=>d.nom+' : '+({ok:'trouvé',absent:'inconnu',quota:'refuse les demandes (quota atteint)',inaccessible:'inaccessible'}[d.etat]||d.etat)).join(' · ');
 async function chercherTitre(l){
   const q=`intitle:${l.titre}`+(l.auteur?`+inauthor:${nomAuteur(l.auteur)}`:'');
   const r=await fetch('https://www.googleapis.com/books/v1/volumes?q='+encodeURIComponent(q).replace(/%2B/g,'+')+'&maxResults=5&langRestrict=fr');
