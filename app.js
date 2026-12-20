@@ -120,7 +120,8 @@ function vCompleter(){
   const doubles=[...m.values()].filter(a=>a.length>1).flat().filter(l=>base.includes(l));
   const bloc=(t,items,key)=>`<div class="titrevue"><span>${t}</span><span>${items.length}</span></div>`+(items.length?paginer(items.sort(parTitre),key,l=>`<button class="lib" data-edit="1" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)||'<i>auteur manquant</i>'}</div></button>`):'<p class="note">Rien à signaler ✔</p>');
   return `<div class="intro"><b>À quoi sert cet onglet ?</b> C’est l’entretien de ta bibliothèque : il réunit tout ce qui manque ou semble incorrect. Touche un livre pour ouvrir directement son formulaire ; rien ne change tant que tu n’as pas enregistré. Les boutons ci-dessous cherchent en ligne l’auteur, l’éditeur, les pages, le résumé, l’ISBN et la couverture, <b>sans jamais écraser</b> ce que tu as déjà rempli.</div>
-  <div class="actions" style="margin-top:0"><button class="plein" data-a="enrichir"${tout.length?'':' disabled'}>Compléter les ${tout.length} fiches incomplètes</button><button data-a="enrichirtout">Compléter toute la bibliothèque</button></div><div id="progres" class="note"></div>`+
+  <div class="actions" style="margin-top:0"><button class="plein" data-a="enrichir"${tout.length?'':' disabled'}>Compléter les ${tout.length} fiches incomplètes</button><button data-a="enrichirtout">Compléter toute la bibliothèque</button></div><div id="progres" class="note"></div>
+  <div class="intro" style="margin-top:12px"><b>Mode inventaire</b> : prends tes livres un par un et scanne leur code-barres. L’appli retrouve la fiche correspondante et lui associe son ISBN (et complète éditeur, pages, couverture). Ensuite, chaque livre est reconnu instantanément au scan en librairie. <b>${sansIsbn().length}</b> livres possédés n’ont pas encore d’ISBN.<div class="actions"><button class="plein" data-a="inventaire">Lancer l’inventaire</button></div></div>`+
   bloc('Fiches incomplètes (marquées « À compléter » ou sans auteur)',base.filter(aComp),'comp')+
   bloc('Sans genre',base.filter(l=>!genresDe(l).length),'mg')+
   bloc('Lus ou en cours, sans lecteur',base.filter(l=>(l.statut==='Lu'&&(!l.lectures.length||l.lectures.some(r=>!r.qui)))||(l.statut==='En cours'&&!l.encours.length)),'ml')+
@@ -197,6 +198,7 @@ function vAccueil(){
    <li><b>Ajouter un livre :</b> bouton « Ajouter un livre » (à la main, par scan ISBN, ou en photographiant le code-barres). Pour des tranches de livres : envoie la photo à Claude, qui prépare un fichier à importer ici.</li>
    <li><b>Lecture :</b> ouvre la fiche, puis « En cours de lecture » ou « Marquer comme lu » : on choisit <b>qui</b> et <b>quand</b>. Un livre peut être lu plusieurs fois et par plusieurs personnes : chaque lecture s’ajoute à la rubrique « Lectures » de la fiche et compte dans les statistiques.</li>
    <li><b>Résumé, notes, citations :</b> dans la fiche, touche la rubrique et écris ; c’est enregistré au fil de la frappe. Chaque citation se modifie ou se supprime.</li>
+   <li><b>Inventaire :</b> onglet « À compléter », « Lancer l’inventaire » : scanne tes livres un par un, l’appli associe chaque code-barres à la bonne fiche (un toucher pour confirmer). Ensuite, ces livres sont reconnus instantanément au scan en librairie.</li>
    <li><b>Coffrets :</b> dans la fiche d’un livre, « Contenu dans » / « Contient » relient les œuvres.</li>
    <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Le même onglet liste aussi les livres sans genre, sans année, lus sans lecteur, et les doublons probables.</li></ul>
   <h4>Partager la bibliothèque entre appareils (Supabase)</h4>
@@ -495,6 +497,47 @@ async function verifier(){
   else ouvrir(resultat('non','✘ Pas dans ta bibliothèque',detail,`<button class="plein" data-a="ajouterinfo" data-p="${P_AI}">Je l’achète : l’ajouter</button><button data-a="ajouterinfo" data-p="${P_VEUX}">☆ Aux envies</button>`));
 }
 
+/* ============ Mode inventaire : scanner ses livres pour leur associer leur ISBN ============ */
+let invChoix=null;
+const sansIsbn=()=>livres.filter(l=>!l.isbn&&l.possession!==P_VEUX);
+function attendreChoix(){return new Promise(r=>{invChoix=r})}
+function completerAvec(l,info){
+  for(const k of ['auteur','editeur','langue','resume'])if(!l[k]&&info[k])l[k]=k==='langue'?(LANGUES.find(t=>norm(t)===norm(info.langue))||''):info[k];
+  if(l.pages===''&&+info.pages)l.pages=+info.pages;
+}
+async function inventaire(){
+  const inv={assoc:0,deja:0,ajout:0,last:'',msg:'',ok:false};
+  for(;;){
+    const code=await scanner({titre:`Inventaire · ${inv.assoc} associé${inv.assoc>1?'s':''} · ${sansIsbn().length} livres encore sans ISBN`,ignorer:inv.last,msg:inv.msg,ok:inv.ok,fin:'Terminer l’inventaire'});
+    if(!code)break;
+    inv.last=code;inv.ok=false;
+    const isbn=isbnValide(code);
+    if(!isbn){inv.msg='Ce code n’est pas un ISBN (il doit commencer par 978 ou 979).';continue}
+    const deja=livres.find(l=>l.isbn===isbn);
+    if(deja){inv.deja++;inv.ok=true;inv.msg=`✔ Déjà associé : « ${esc(deja.titre)} »`;continue}
+    ouvrir(`<div class="resultat maybe"><h2>Recherche…</h2>ISBN ${isbn} : identification du livre en ligne.</div>`);
+    let info=null,reseau=true;
+    try{info=await chercherISBN(isbn)}catch(e){reseau=false}
+    const cands=info?memesTitres(info.titre,info.auteur):[];
+    cands.sort((a,b)=>(!!a.isbn)-(!!b.isbn));
+    const choixLivre=l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${ouSeTrouve(l)}${l.isbn?`<small>a déjà un ISBN (${esc(l.isbn)}) : il sera remplacé</small>`:''}</button>`;
+    ouvrir(`<p class="invtitre">Inventaire · ISBN ${isbn}</p>
+      ${info?`<div class="tete">${info.couverture?`<img class="grande" src="${esc(info.couverture)}" alt="">`:''}<div><h2 style="font-size:26px">${esc(info.titre)}</h2><div class="auteur">${esc(info.auteur||'')}</div><p class="note">${[info.editeur,info.pages?info.pages+' pages':''].filter(Boolean).map(esc).join(' · ')}</p></div></div>`
+        :`<h2 style="font-size:26px">${reseau?'Livre introuvable en ligne':'Pas de réseau'}</h2><p class="note">Choisis la fiche à la main ci-dessous${reseau?'':', ou réessaie plus tard'}.</p>`}
+      ${cands.length?`<h3>${cands.length>1?'Lequel est-ce ?':'Est-ce bien ce livre ?'}</h3>${cands.map(choixLivre).join('')}`:info?'<p class="note">Aucune fiche de ta bibliothèque ne semble correspondre.</p>':''}
+      <h3>${cands.length?'Une autre fiche ?':'Chercher la fiche'}</h3><input id="invq" placeholder="Titre ou auteur…" value=""><div id="invres"></div>
+      <div class="actions">${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button>`:''}<button data-a="invpasser">Passer</button><button data-a="invfin">Terminer</button></div>`);
+    const r=await attendreChoix();
+    if(r.k==='fin'){F_.close();break}
+    if(r.k==='passer'){inv.msg='Livre passé.';continue}
+    if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id);l.isbn=isbn;if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=`✔ Associé : « ${esc(l.titre)} »`;continue}
+    if(r.k==='nouveau'){const l=normaliser({...info,isbn,possession:P_AI,via:'ISBN'});l.ajouteLe=Date.now();livres.push(l);if(info.couverture)await setCouv(l.id,info.couverture);touch(l);sauver();inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`;continue}
+  }
+  if(F_.open)F_.close();
+  afficher();
+  if(inv.assoc||inv.deja||inv.ajout)ouvrir(`<button data-a="fermer">← Fermer</button><div class="resultat ok"><h2>Inventaire terminé</h2>${inv.assoc} livre(s) associé(s) à leur ISBN · ${inv.ajout} ajouté(s) · ${inv.deja} déjà fait(s).<br>Il reste ${sansIsbn().length} livres sans ISBN : tu peux reprendre quand tu veux.</div>`);
+}
+
 /* ============ Enrichissement automatique ============ */
 let stopEnrich=false;
 async function enrichirTout(tous){
@@ -573,6 +616,9 @@ document.addEventListener('click',async e=>{
     case 'auteur':$('#q').value=v;vue='recherche';lim={};afficher();scrollTo(0,0);break;
     case 'genre':$('#q').value='';if(v==='Sans genre'){allerVue('completer');break}allerVue('tous');F.poss=P_AI;F.genre=v;afficher();break;
     case 'tousauteurs':tousAuteurs=!tousAuteurs;afficher();break;
+    case 'inventaire':inventaire();break;
+    case 'invassoc':if(invChoix){const f=invChoix;invChoix=null;f({k:'assoc',id})}break;
+    case 'invnouveau':case 'invpasser':case 'invfin':if(invChoix){const f=invChoix;invChoix=null;f({k:a.slice(3)})}break;
     case 'stopenrich':stopEnrich=true;break;
     case 'champ':if(edition)fermerEdition();editer(id,{},b.dataset.f);break;
     case 'photobandeau':$('#fichierBandeau').click();break;
@@ -591,6 +637,9 @@ document.addEventListener('click',async e=>{
   }
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='invq'){const mots=norm(e.target.value).split(' ').filter(Boolean),t=index().texte;
+    const res=mots.length?livres.filter(l=>mots.every(m=>norm(l.titre+' '+l.auteur).includes(m))).sort((a,b)=>(!!a.isbn)-(!!b.isbn)||parTitre(a,b)).slice(0,6):[];
+    $('#invres').innerHTML=res.map(l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${l.isbn?'<small>a déjà un ISBN : il sera remplacé</small>':''}</button>`).join('')||(mots.length?'<p class="note">Aucune fiche trouvée.</p>':'')}
   if(e.target.classList&&e.target.classList.contains('edtexte'))sauverTexte();
   if(e.target.id==='edQui'||e.target.id==='edAutre'){}
   if(e.target.id==='q'){if(vue==='accueil'&&e.target.value.trim())vue='recherche';else if(vue==='recherche'&&!e.target.value.trim())vue='accueil';lim={};afficher()}
@@ -634,7 +683,7 @@ document.addEventListener('submit',e=>{
 });
 for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!==d)return;if(d===F_&&$('#form')&&formModifie&&!confirm('Fermer sans enregistrer les modifications ?'))return;d.close()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form'))formModifie=true},true);
-F_.addEventListener('close',()=>{if(edition)fermerEdition();afficher()});
+F_.addEventListener('close',()=>{if(edition)fermerEdition();if(invChoix){const f=invChoix;invChoix=null;f({k:'fin'})}afficher()});
 $('#ajouter').onclick=()=>editer();
 $('#scanbtn').onclick=verifier;
 $('#sync').onclick=()=>{if(!enLigne())alert('Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else if(etatSync==='erreur'){alert('La base en ligne a refusé la demande.\n\nDétail technique : '+erreurSync+'\n\nEnvoie ce message à Claude.');synchroniser()}else synchroniser()};

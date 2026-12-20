@@ -395,12 +395,12 @@ async function enrichir(l){
 let zxP;
 const chargerZXing=()=>zxP||=new Promise((ok,ko)=>{if(window.ZXing)return ok();const s=document.createElement('script');s.src='zxing.min.js';s.onload=ok;s.onerror=()=>{zxP=null;ko(new Error('zxing'))};document.head.append(s)});
 const S=$('#scan');
-function scanner(){return new Promise(resolve=>{
+function scanner(o={}){return new Promise(resolve=>{
   let fini=false,stream=null,timer=null;
   const fin=v=>{if(fini)return;fini=true;clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());S.close();S.innerHTML='';resolve(v||null)};
   S.innerHTML=`<div class="scanbox"><video id="vid" playsinline muted></video><div class="viseur"></div>
-  <div class="scanbas"><p>Place le code-barres du livre (au dos) dans le cadre.</p><div id="scanmsg"></div>
-  <input id="isbnman" inputmode="numeric" placeholder="ou tape l'ISBN à la main"><div class="actions" style="margin-top:0"><button id="okman">Valider l'ISBN</button><button id="annul">Annuler</button></div></div></div>`;
+  <div class="scanbas">${o.titre?`<p class="invtitre">${o.titre}</p>`:''}<p>Place le code-barres du livre (au dos) dans le cadre.</p><div id="scanmsg"${o.ok?' class="ok"':''}>${o.msg||''}</div>
+  <input id="isbnman" inputmode="numeric" placeholder="ou tape l'ISBN à la main"><div class="actions" style="margin-top:0"><button id="okman">Valider l'ISBN</button><button id="annul">${o.fin||'Annuler'}</button></div></div></div>`;
   S.showModal();
   S.addEventListener('cancel',()=>fin(null),{once:true});
   S.querySelector('#annul').onclick=()=>fin(null);
@@ -424,7 +424,7 @@ function scanner(){return new Promise(resolve=>{
         lireImage=async()=>{if(!vid.videoWidth)return;const k=Math.min(1,960/vid.videoWidth);cv.width=Math.round(vid.videoWidth*k);cv.height=Math.round(vid.videoHeight*k);cx.drawImage(vid,0,0,cv.width,cv.height);return zxDecoder(lecteur,cv)};
       }
       let occupe=false;
-      timer=setInterval(async()=>{if(occupe||fini)return;occupe=true;try{const v=await lireImage();if(v)fin(v)}catch(e){}occupe=false},250);
+      timer=setInterval(async()=>{if(occupe||fini)return;occupe=true;try{const v=await lireImage();if(v&&v!==o.ignorer)fin(v)}catch(e){}occupe=false},250);
     }catch(err){msg.textContent='Caméra inaccessible ('+(err&&err.name==='NotAllowedError'?'autorisation refusée':'erreur')+') : tape l’ISBN ci-dessous.'}
   })();
 })}
