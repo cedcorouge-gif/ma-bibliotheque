@@ -239,3 +239,51 @@ button.choix b{font-family:var(--titre);font-size:19px;color:var(--vert)}
 button.choix small{display:block;color:var(--non);font-size:13px}
 button.choix:hover{background:#fbf3d9}
 small.diag{display:block;font-size:13px;color:var(--gris);margin:4px 0}
+/* ===== Journal culturel ===== */
+.jcompteurs{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-bottom:10px}
+.jcompteur{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--carte);border:1px solid var(--or);outline:1px solid #b8913a55;outline-offset:-4px;padding:10px 4px;color:var(--encre)}
+.jcompteur span{font-family:var(--titre);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.jcompteur b{font-family:var(--titre);font-size:30px;line-height:1;color:var(--vert);font-variant-numeric:lining-nums}
+.jcompteur.on{background:#fbf3d9;outline:2px solid var(--or)}
+.jrepl{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--vert);color:var(--ivoire);border:1px solid var(--or);padding:12px 14px;margin-bottom:8px;text-align:left;font-size:16px}
+.jrepl small{display:block;font-family:var(--titre);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--orclair)}
+.jrepl b{font-family:var(--titre);font-size:28px;color:var(--orclair);text-align:right;line-height:1}.jrepl b small{font-size:11px;letter-spacing:0;text-transform:none;font-family:var(--texte);font-weight:400}
+.jcarte{display:flex;gap:12px;width:100%;text-align:left;background:var(--carte);border:1px solid var(--filet);padding:10px 12px;margin-bottom:8px;color:var(--encre);letter-spacing:0}
+.jcarte.avoir{border-style:dashed;border-color:var(--or)}
+.jcarte:hover{background:#fbf6e8}
+.jdate{width:44px;flex:none;text-align:center;border-right:1px solid var(--filet);padding-right:10px;display:flex;flex-direction:column;justify-content:center}
+.jdate b{font-family:var(--titre);font-size:26px;color:var(--vert);line-height:1;font-variant-numeric:lining-nums}.jdate small{font-size:12px;color:var(--gris)}
+.jcorps{flex:1;min-width:0;display:flex;flex-direction:column}
+.jcorps>b{font-family:var(--titre);font-size:20px;color:var(--vert);line-height:1.1}
+.jtype{font-family:var(--titre);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.jsous{font-size:14px;color:var(--gris);font-style:italic}
+.jmeta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;font-size:13px;color:var(--gris)}
+.jnote{background:var(--vert);color:var(--orclair);padding:0 7px;font-variant-numeric:lining-nums}
+.jcoeur{color:var(--bordeaux)}.jurgent{color:var(--non)}
+.lbl{font-family:var(--titre);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gris)}
+/* rôles */
+.jrole{display:flex;flex-direction:column;gap:5px;width:100%;text-align:left;background:var(--carte);border:1px solid var(--or);padding:12px;margin-bottom:8px;color:var(--encre);letter-spacing:0}
+.jrtete{display:flex;justify-content:space-between;align-items:baseline}.jrtete b{font-family:var(--titre);font-size:20px;color:var(--vert)}.jrtete em{font-style:normal;font-family:var(--titre);font-size:20px;font-weight:700;color:var(--maybe)}
+.jbarre{display:block;height:6px;background:#ebe1c8}.jbarre i{display:block;height:100%;background:var(--vert2)}
+.repl{border:1px solid var(--filet);background:var(--carte);margin-bottom:8px}
+.repl .sig{padding:8px 12px;font-style:italic;color:#4a4036;background:#f3ecdb;white-space:pre-wrap;font-size:16px}
+.repl .moi{padding:8px 12px;white-space:pre-wrap;font-size:17px}
+.repl small,.entr small{display:block;font-family:var(--titre);font-style:normal;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gris)}
+.repl .moi small{color:var(--bordeaux)}
+.replbas{display:flex;justify-content:space-between;align-items:center;padding:4px 12px 8px;font-size:13px;color:var(--gris)}.replbas .ok{color:var(--ok)}.replbas .ko{color:var(--non)}
+/* entraînement (fond sombre) */
+#fiche.sombre{background:var(--vert)}
+#fiche.sombre .page{border-left-color:var(--vert3);box-shadow:none;color:var(--ivoire);min-height:100%}
+.entr .entete{display:flex;justify-content:space-between;align-items:center;color:var(--orclair);font-size:15px}
+.entr button{color:var(--orclair);border-color:#dcc58a88;padding:12px}
+.entr .prog{height:4px;background:var(--vert3);margin:12px 0 16px}.entr .prog i{display:block;height:100%;background:var(--or)}
+.entr .jtype{color:var(--orclair)}
+.entr .sig{background:var(--vert3);border:1px solid #dcc58a44;padding:14px;margin-top:12px;font-style:italic;font-size:19px;line-height:1.45;white-space:pre-wrap}
+.entr .sig small{color:#c9c0ad}
+.entr .moi{background:var(--ivoire);color:var(--encre);border:1px solid var(--or);outline:1px solid #b8913a66;outline-offset:-5px;padding:16px;margin:14px 0;min-height:160px}
+.entr .moi small{color:var(--bordeaux)}.entr .moi p{font-size:19px;line-height:1.5;white-space:pre-wrap;margin:8px 0 0}
+.entr .cache{display:inline-block;width:60%;height:18px;background:#d9cdb0;vertical-align:middle;border-radius:2px}
+.entr .deux button{width:100%}
+.entr button.plein{background:var(--or);color:var(--vert3);border-color:var(--or)}
+.entr button.ok{background:#1e5a3a;color:#fff;border-color:#1e5a3a}.entr button.ko{background:transparent;color:#ffc4c4;border-color:#ffc4c488}
+.entr.fin{text-align:center;padding-top:40px}.entr.fin h2{color:var(--orclair)}.entr.fin .note{color:#d9cfb4}.entr.fin .actions{justify-content:center}

@@ -22,3 +22,15 @@ create policy "lecteurs connectes" on couvertures for all to authenticated using
 -- Droits d'accès via l'API (nécessaires sur les projets récents).
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on table livres, couvertures to authenticated;
+
+-- Journal culturel (sorties et répliques) : même principe que les livres.
+create table if not exists journal (
+  id text primary key,
+  data jsonb not null,
+  updated_at bigint not null,
+  deleted boolean not null default false
+);
+create index if not exists journal_maj on journal (updated_at);
+alter table journal enable row level security;
+create policy "lecteurs connectes" on journal for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on table journal to authenticated;

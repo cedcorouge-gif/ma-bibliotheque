@@ -40,8 +40,11 @@ const nombre=v=>{if(v===''||v==null)return '';const n=Number(String(v).replace('
 
 /* ============ État ============ */
 let livres=[],couvs={},idx=null;
+/* Journal culturel : sorties (théâtre, cinéma, musée…) et rôles (répliques à apprendre), synchronisés dans la table « journal » */
+let journal=[];
+const saleJ=new Set();
 const sale=new Set(),saleC=new Set();
-let meta={sup:{},supC:{},cursL:0,cursC:0,lecteur:'',dernierSync:0,sauvDate:0,modifs:0,essais:[]};
+let meta={sup:{},supJ:{},cursJ:0,journalAbsent:false,supC:{},cursL:0,cursC:0,lecteur:'',dernierSync:0,sauvDate:0,modifs:0,essais:[]};
 function charger(){
   try{livres=JSON.parse(lire(CLE,'null'))}catch(e){livres=null}
   if(!Array.isArray(livres)){
@@ -51,11 +54,32 @@ function charger(){
   try{const m=JSON.parse(lire(CLE+'.meta','{}'))||{};meta={...meta,...m};(m.sale||[]).forEach(i=>sale.add(i));(m.saleC||[]).forEach(i=>saleC.add(i))}catch(e){}
   livres=livres.map(l=>migrerLecture({...modele(),...l}));
   for(const l of livres)if(nettoyerNotes(l))touch(l);
+  try{const j=JSON.parse(lire(CLE+'.journal','[]'));journal=Array.isArray(j)?j.map(normaliserJ).filter(Boolean):[]}catch(e){journal=[]}
+  (meta.saleJ||[]).forEach(i=>saleJ.add(i));if(!meta.supJ)meta.supJ={};
 }
+/* ---- modèle du journal ---- */
+const TYPES_SORTIE=['Théâtre','Cinéma','Musée','Concert · Opéra · Danse','Autre'];
+function normaliserJ(x){
+  if(!x||typeof x!=='object')return null;
+  const s=v=>String(v??'').trim();
+  const id=s(x.id)||'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  if(x.kind==='role')return {id,kind:'role',titre:s(x.titre),auteur:s(x.auteur),personnage:s(x.personnage),scene:s(x.scene),sortieId:s(x.sortieId),livreId:s(x.livreId),
+    repliques:(Array.isArray(x.repliques)?x.repliques:[]).map(r=>({signalQui:s(r.signalQui),signal:s(r.signal),texte:s(r.texte),su:+r.su||0,rate:+r.rate||0,dernier:r.dernier==='su'||r.dernier==='rate'?r.dernier:''})).filter(r=>r.texte),
+    maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()};
+  const n=x.note===''||x.note==null||isNaN(parseFloat(String(x.note).replace(',','.')))?'':Math.min(10,Math.max(0,Math.round(parseFloat(String(x.note).replace(',','.'))*10)/10));
+  return {id,kind:'sortie',type:TYPES_SORTIE.includes(x.type)?x.type:(x.type==='Exposition'?'Musée':'Autre'),statut:x.statut==='À voir'?'À voir':'Vu',
+    titre:s(x.titre),auteur:s(x.auteur),mise:s(x.mise),distribution:s(x.distribution),lieu:s(x.lieu),date:parseDate(x.date),dateFin:parseDate(x.dateFin),
+    avec:(Array.isArray(x.avec)?x.avec:s(x.avec).split(',')).map(v=>String(v).trim()).filter(Boolean),note:n,coeur:!!x.coeur,avis:s(x.avis),phrases:s(x.phrases),
+    livreId:s(x.livreId),maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()};
+}
+const touchJ=o=>{dernierMaj=Math.max(Date.now(),dernierMaj+1);o.maj=dernierMaj;saleJ.add(o.id)};
+const sorties=()=>journal.filter(o=>o.kind==='sortie');
+const roles=()=>journal.filter(o=>o.kind==='role');
 function sauver(){
   idx=null;meta.modifs=(meta.modifs||0)+1;
   if(!ecrire(CLE,JSON.stringify(livres)))alert("Enregistrement impossible : mémoire pleine ou navigation privée.");
-  ecrire(CLE+'.meta',JSON.stringify({...meta,sale:[...sale],saleC:[...saleC]}));
+  ecrire(CLE+'.journal',JSON.stringify(journal));
+  ecrire(CLE+'.meta',JSON.stringify({...meta,sale:[...sale],saleC:[...saleC],saleJ:[...saleJ]}));
   if(typeof planifierSync==='function')planifierSync();
 }
 let dernierMaj=0;
@@ -222,8 +246,9 @@ async function synchroniser(){
       await rest('couvertures?on_conflict=id',{methode:'POST',entetes:{Prefer:'resolution=merge-duplicates,return=minimal'},corps:lot.map(id=>({id,data:couvs[id]||null,updated_at:Date.now()}))});
       lot.forEach(id=>saleC.delete(id));
     }
+    if(await synchroJournal())changed=true;
     meta.dernierSync=Date.now();etatSync='ok';
-    ecrire(CLE,JSON.stringify(livres));ecrire(CLE+'.meta',JSON.stringify({...meta,sale:[...sale],saleC:[...saleC]}));idx=null;
+    ecrire(CLE,JSON.stringify(livres));ecrire(CLE+'.journal',JSON.stringify(journal));ecrire(CLE+'.meta',JSON.stringify({...meta,sale:[...sale],saleC:[...saleC],saleJ:[...saleJ]}));idx=null;
     if(changed&&typeof afficher==='function')afficher();
   }catch(e){
     /* « hors ligne » seulement si le réseau manque ; sinon la base a répondu par une erreur */
@@ -234,11 +259,47 @@ async function synchroniser(){
   enCours=false;majSync();
 }
 
+/* Synchronisation du journal (table « journal », même principe que les livres).
+   Si la table n'existe pas encore dans Supabase, le journal reste sur l'appareil, sans bloquer les livres. */
+async function synchroJournal(){
+  let changed=false,cur=meta.cursJ||0;
+  try{
+    for(;;){
+      const rows=await rest(`journal?select=id,data,updated_at,deleted&updated_at=gte.${cur}&order=updated_at.asc&limit=500`);
+      if(!rows||!rows.length)break;
+      for(const r of rows){
+        const i=journal.findIndex(o=>o.id===r.id),loc=i>=0?journal[i]:null;
+        if(loc&&saleJ.has(loc.id)&&loc.maj>=r.updated_at)continue;
+        if(r.deleted){if(loc&&loc.maj<=r.updated_at){journal.splice(i,1);saleJ.delete(r.id);delCouv(r.id,true);changed=true}}
+        else if(!loc||loc.maj<r.updated_at){const o=normaliserJ({...r.data,id:r.id,maj:r.updated_at});if(o){if(loc)journal[i]=o;else journal.push(o);saleJ.delete(r.id);changed=true}}
+      }
+      const dern=rows[rows.length-1].updated_at;
+      if(rows.length<500){cur=dern;break}
+      cur=dern===cur?dern+1:dern;
+    }
+    meta.cursJ=Math.max(meta.cursJ||0,cur);meta.journalAbsent=false;
+  }catch(e){
+    if(/^http (404|400)/.test(e.message)||/journal/.test(e.detail||'')){meta.journalAbsent=true;return changed}
+    throw e;
+  }
+  const env=[...saleJ].map(id=>journal.find(o=>o.id===id)).filter(Boolean);
+  for(let i=0;i<env.length;i+=200){
+    const lot=env.slice(i,i+200);
+    await rest('journal?on_conflict=id',{methode:'POST',entetes:{Prefer:'resolution=merge-duplicates,return=minimal'},corps:lot.map(o=>({id:o.id,data:o,updated_at:o.maj,deleted:false}))});
+    lot.forEach(o=>saleJ.delete(o.id));
+  }
+  const vivants=new Set(journal.map(o=>o.id));
+  for(const id of Object.keys(meta.supJ))if(vivants.has(id))delete meta.supJ[id];
+  const sup=Object.entries(meta.supJ);
+  if(sup.length){await rest('journal?on_conflict=id',{methode:'POST',entetes:{Prefer:'resolution=merge-duplicates,return=minimal'},corps:sup.map(([id,t])=>({id,data:{},updated_at:t,deleted:true}))});meta.supJ={}}
+  return changed;
+}
+
 /* ============ Import / export ============ */
 function telecharger(file){const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 async function exporter(){
   const nom='bibliotheque-'+new Date().toISOString().slice(0,10)+'.json';
-  const data=livres.map(l=>couvs[l.id]?{...l,couverture:couvs[l.id]}:l);
+  const data={livres:livres.map(l=>couvs[l.id]?{...l,couverture:couvs[l.id]}:l),journal:journal.map(o=>couvs[o.id]?{...o,photo:couvs[o.id]}:o)};
   const file=new File([JSON.stringify(data,null,1)],nom,{type:'application/json'});
   /* sur téléphone : menu de partage (Fichiers, Drive, mail…) ; sur ordinateur : téléchargement direct */
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
@@ -324,11 +385,17 @@ function ajouterListe(items){
   }
   sauver();return [n,ign,comp];
 }
+function importerJournal(liste){
+  let n=0;
+  for(const x of liste||[]){const o=normaliserJ(x);if(!o)continue;const i=journal.findIndex(j=>j.id===o.id);
+    if(i<0||journal[i].maj<o.maj){if(i<0)journal.push(o);else journal[i]=o;touchJ(o);n++;if(typeof x.photo==='string'&&/^data:image\//.test(x.photo))setCouv(o.id,x.photo)}}
+  return n;
+}
 async function importerFichier(fic,remplacer){
   try{
     const t=(await lireTexte(fic)).replace(/^\uFEFF/,'');
-    let items;
-    if(/^\s*[\[{]/.test(t)){const d=JSON.parse(t);items=Array.isArray(d)?d:d.livres;if(!Array.isArray(items))throw 0}
+    let items,nj=0;
+    if(/^\s*[\[{]/.test(t)){const d=JSON.parse(t);items=Array.isArray(d)?d:(d.livres||[]);if(!Array.isArray(items))throw 0;if(d.journal)nj=importerJournal(d.journal);if(!items.length&&nj){sauver();return {n:0,ign:0,comp:0,j:nj}}}
     else items=csvVersLivres(t);
     if(remplacer){
       if(!items.length)throw 0;
@@ -338,7 +405,7 @@ async function importerFichier(fic,remplacer){
     }
     const gardeId=items.length&&items.every(x=>x&&x.id);
     const [n,ign,comp]=ajouterListe(items);
-    return {n,ign,comp};
+    return {n,ign,comp,j:nj};
   }catch(err){alert("Ce fichier n'est pas lisible. Utilise un fichier de sauvegarde (.json) ou un tableau CSV avec au moins la colonne Titre.");return null}
 }
 

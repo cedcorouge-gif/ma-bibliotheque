@@ -1,6 +1,6 @@
 'use strict';
 /* ============ Navigation ============ */
-const VUES=[['accueil','Accueil'],['tous','Tous'],['lectures','Lectures'],['genres','Genres'],['coeurs','Coups de cœur'],['citations','Citations'],['envies','Envies'],['pretes','Prêtés'],['completer','À compléter']];
+const VUES=[['accueil','Accueil'],['tous','Tous'],['lectures','Lectures'],['genres','Genres'],['coeurs','Coups de cœur'],['citations','Citations'],['envies','Envies'],['journal','Journal'],['completer','À compléter']];
 let vue=lire(CLE+'.vue','accueil');if(!VUES.some(v=>v[0]===vue))vue='accueil';
 let F={poss:'Tous',genre:'',statut:'',etagere:'',sans:false},lim={},anneeGraph=new Date().getFullYear(),dash={poss:P_AI,genre:'',auteur:''},plusTard=false,dernier=null;
 const PAS=120;
@@ -26,10 +26,10 @@ function afficher(){
   $('#compte').textContent=n+' livre'+(n>1?'s':'');
   const ong=$('#onglets'),gx=ong.scrollLeft;
   ong.innerHTML=VUES.map(([id,t])=>`<button class="${id===vue||(id==='accueil'&&vue==='recherche')?'on':''}" data-vue="${id}">${t}</button>`).join('');
-  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,genres:vGenres,coeurs:vCoeurs,citations:vCitations,envies:vEnvies,series:vSeries,pretes:vPretes,completer:vCompleter}[vue];
+  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,genres:vGenres,coeurs:vCoeurs,citations:vCitations,envies:vEnvies,series:vSeries,journal:vJournal,completer:vCompleter}[vue];
   const sc=scrollY;$('#vue').innerHTML=f();majSync();
   ong.scrollLeft=gx;const act=ong.querySelector('.on');if(act){const r=act.offsetLeft,w=act.offsetWidth;if(r<ong.scrollLeft||r+w>ong.scrollLeft+ong.clientWidth)ong.scrollLeft=r-(ong.clientWidth-w)/2}
-  if(vue!=='accueil'&&vue!=='recherche'&&!livres.length)$('#vue').innerHTML=vide('Ta bibliothèque est vide','Va dans <b style="display:inline">Accueil</b> pour importer ton fichier, ou ajoute un premier livre.');
+  if(vue!=='accueil'&&vue!=='recherche'&&vue!=='journal'&&!livres.length)$('#vue').innerHTML=vide('Ta bibliothèque est vide','Va dans <b style="display:inline">Accueil</b> pour importer ton fichier, ou ajoute un premier livre.');
   scrollTo(0,sc);
 }
 /* changement d'onglet : l'en-tête reste à sa place et l'onglet actif reste visible */
@@ -198,6 +198,7 @@ function vAccueil(){
    <li><b>Ajouter un livre :</b> bouton « Ajouter un livre » (à la main, par scan ISBN, ou en photographiant le code-barres). Pour des tranches de livres : envoie la photo à Claude, qui prépare un fichier à importer ici.</li>
    <li><b>Lecture :</b> ouvre la fiche, puis « En cours de lecture » ou « Marquer comme lu » : on choisit <b>qui</b> et <b>quand</b>. Un livre peut être lu plusieurs fois et par plusieurs personnes : chaque lecture s’ajoute à la rubrique « Lectures » de la fiche et compte dans les statistiques.</li>
    <li><b>Résumé, notes, citations :</b> dans la fiche, touche la rubrique et écris ; c’est enregistré au fil de la frappe. Chaque citation se modifie ou se supprime.</li>
+   <li><b>Journal culturel :</b> onglet « Journal ». Le + ajoute une sortie (théâtre, cinéma, musée, concert…), vue ou « à voir » avec sa date limite. « Mes répliques » sert à apprendre un rôle : ajoute les répliques une à une ou colle une scène entière, puis « S’entraîner ».</li>
    <li><b>Inventaire :</b> onglet « À compléter », « Lancer l’inventaire » : scanne tes livres un par un, l’appli associe chaque code-barres à la bonne fiche (un toucher pour confirmer). Ensuite, ces livres sont reconnus instantanément au scan en librairie.</li>
    <li><b>Coffrets :</b> dans la fiche d’un livre, « Contenu dans » / « Contient » relient les œuvres.</li>
    <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Le même onglet liste aussi les livres sans genre, sans année, lus sans lecteur, et les doublons probables.</li></ul>
@@ -205,7 +206,7 @@ function vAccueil(){
   <p class="note">Sans cette étape, tes livres restent dans le navigateur de chaque appareil (bouton « Non synchronisé »). Avec Supabase, gratuit, Mélanie et Cédric voient la même bibliothèque, protégée par un code d’accès. À faire une seule fois, environ 15 minutes, de préférence depuis un ordinateur. Les intitulés de Supabase peuvent légèrement changer.</p>
   <ol>
    <li><b>Créer le projet.</b> Sur <code>supabase.com</code> : « Start your project », crée un compte gratuit, puis « New project ». Nom : <code>ma-bibliotheque</code> ; région : Europe (Paris ou Frankfurt) ; invente un mot de passe de base de données (note-le, il ne sert plus ensuite) ; offre « Free ». Attends environ 2 minutes.</li>
-   <li><b>Créer les tables.</b> Menu de gauche « SQL Editor », « New query ». Ouvre le fichier <code>supabase.sql</code> (dans ton dépôt GitHub), copie tout son contenu, colle-le et clique « Run ». Le message « Success » doit apparaître.</li>
+   <li><b>Créer les tables.</b> (Si tu as déjà fait cette étape avant le journal culturel, relance simplement le fichier <code>supabase.sql</code> : il ajoute la table « journal » sans toucher à tes livres.)  Menu de gauche « SQL Editor », « New query ». Ouvre le fichier <code>supabase.sql</code> (dans ton dépôt GitHub), copie tout son contenu, colle-le et clique « Run ». Le message « Success » doit apparaître.</li>
    <li><b>Interdire les inscriptions (essentiel).</b> « Authentication », puis « Sign In / Providers » (ou « Providers »), « Email » : désactive <b>« Allow new users to sign up »</b> et enregistre. Ainsi personne ne peut se créer un compte.</li>
    <li><b>Créer le compte commun.</b> « Authentication », « Users », « Add user », « Create new user » : e-mail exactement <code>lecteurs@ma-bibliotheque.app</code> ; mot de passe = <b>ton code d’accès</b> (au moins 10 caractères, à partager à deux) ; coche « Auto Confirm User » ; « Create user ».</li>
    <li><b>Copier les deux clés.</b> Roue crantée « Project Settings », « API » (ou « API Keys ») : copie l’<b>URL du projet</b> et la clé <b>publique</b> (« anon » ou « publishable »). Ne copie jamais la clé « service_role ».</li>
@@ -269,7 +270,7 @@ function banniere(){
 
 /* ============ Fiche ============ */
 const F_=$('#fiche');
-function ouvrir(html){F_.innerHTML=`<div class="page">${html}</div>`;if(!F_.open)F_.showModal();F_.scrollTop=0}
+function ouvrir(html){F_.classList.remove('sombre');F_.innerHTML=`<div class="page">${html}</div>`;if(!F_.open)F_.showModal();F_.scrollTop=0}
 const champ=(l,f,html,vide='à renseigner',bloc=false)=>`<button class="champ${html?'':' vide'}${bloc?' bloc':''}" data-a="champ" data-id="${esc(l.id)}" data-f="${f}">${html||('+ '+vide)}${html?'<b>✎</b>':''}</button>`;
 const rangee=(t,l,f,html,vide)=>`<dt>${t}</dt><dd>${champ(l,f,html,vide)}</dd>`;
 /* ---- édition en place (résumé, notes, citations, lectures) : tout est enregistré au fil de la frappe ---- */
@@ -338,6 +339,7 @@ function voir(id){
   ${rangee('ISBN',l,'isbn',esc(l.isbn),'code-barres')}
   <dt>Ajouté</dt><dd>${esc(l.via)}${l.ajouteLe?' · '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''}${l.aCompleter?' · à compléter':''}</dd></dl>
   ${blocLectures(l)}
+  ${(()=>{const so=sorties().filter(o=>o.livreId===l.id);return so.length?`<h3>Au journal culturel</h3>${so.map(o=>`<button class="lib" data-sortie="${esc(o.id)}"><b>${esc(o.type)} · ${esc(o.titre)}</b><small>${o.statut==='À voir'?'à voir':dateFr(o.date)}${o.lieu?' · '+esc(o.lieu):''}</small></button>`).join('')}`:''})()}
   ${blocTexte(l,'resume','Résumé','ajouter un résumé')}
   ${blocTexte(l,'notes','Mes notes','ajouter mes notes')}
   <h3>Citations favorites</h3>${l.citations.map((q,i)=>edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===i?editeurTexte(q.texte):`<blockquote>${esc(q.texte)}<small><button data-a="edtexte" data-k="cit" data-i="${i}" data-id="${esc(l.id)}">Modifier</button> <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button></small></blockquote>`).join('')}
@@ -575,6 +577,7 @@ document.addEventListener('pointerover',montrerTip);document.addEventListener('p
 document.addEventListener('click',async e=>{
   montrerTip(e);
   const b=e.target.closest('button');
+  const js=e.target.closest('[data-sortie],[data-role]');if(js&&!(b&&b.dataset.a)){if(js.dataset.sortie)voirSortie(js.dataset.sortie);else voirRole(js.dataset.role);return}
   if(!b){const r=e.target.closest('[data-id]');if(r&&r.tagName!=='BUTTON'){const x=livres.find(l=>l.id===r.dataset.id);if(x){if(!F_.open||true)voir(x.id)}}return}
   const {a,id,vue:vn,poss,dposs,i,p,d,k,w,v}=b.dataset;
   if(vn){allerVue(vn);return}
@@ -601,6 +604,40 @@ document.addEventListener('click',async e=>{
     case 'supencours':{const l=livres.find(x=>x.id===id);l.encours=l.encours.filter(n=>n!==v);majLecture(l);touch(l);sauver();voir(id);afficher()}break;
     case 'suppcit':if(confirm('Supprimer cette citation ?')){if(edition)fermerEdition();const l=livres.find(x=>x.id===id);l.citations.splice(+i,1);touch(l);sauver();voir(id)}break;
     case 'coeur':{if(edition)fermerEdition();const l=livres.find(x=>x.id===id);l.coeur=!l.coeur;touch(l);sauver();voir(id);afficher()}break;
+    case 'jtype':jmode='fil';jFiltreAVoir=false;jtype=jtype===v?'':v;afficher();break;
+    case 'jtout':jmode='fil';jtype='';jFiltreAVoir=false;afficher();break;
+    case 'javoir':jmode='fil';jtype='';jFiltreAVoir=!jFiltreAVoir;afficher();break;
+    case 'jroles':jmode=jmode==='roles'?'fil':'roles';afficher();break;
+    case 'stype':{const f=$('#formS');f.elements.type.value=v;$$('#pType button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));majChampsType();formModifie=true}break;
+    case 'sstatut':{const f=$('#formS');f.elements.statut.value=v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#blocFin').hidden=v!=='À voir';if(v==='À voir'&&f.elements.date.value===aujourdhui())f.elements.date.value='';if(v==='Vu'&&!f.elements.date.value)f.elements.date.value=aujourdhui();$('#lblDate').textContent=v==='À voir'?'Prévu le (si réservé)':'Date';$('#lblAvec').textContent=v==='À voir'?'Avec qui ?':'Vu par';formModifie=true}break;
+    case 'savec':fAvec.has(v)?fAvec.delete(v):fAvec.add(v);b.classList.toggle('on',fAvec.has(v));formModifie=true;break;
+    case 'savecplus':{const n=(prompt('Prénom de la personne ?')||'').trim();if(n&&!fAvec.has(n)){fAvec.add(n);const nb=document.createElement('button');nb.type='button';nb.dataset.a='savec';nb.dataset.v=n;nb.textContent=n;nb.className='on';b.before(nb)}}break;
+    case 'voirsortie':voirSortie(v);break;
+    case 'modsortie':editerSortie(v);break;
+    case 'jvu':{const o=journal.find(x=>x.id===v);o.statut='Vu';if(!o.date)o.date=aujourdhui();touchJ(o);sauver();afficher();editerSortie(o.id)}break;
+    case 'supsortie':if(confirm('Supprimer cette sortie du journal ?')){journal=journal.filter(x=>x.id!==v);journal.forEach(r=>{if(r.sortieId===v){r.sortieId='';touchJ(r)}});meta.supJ[v]=Date.now();saleJ.delete(v);delCouv(v);sauver();F_.close();afficher()}break;
+    case 'nvrole':{const s=v&&journal.find(x=>x.id===v);editerRole('',s?{titre:s.titre,auteur:s.auteur,sortieId:s.id,livreId:s.livreId}:{})}break;
+    case 'modrole':editerRole(v);break;
+    case 'voirrole':edRepl=null;voirRole(v);break;
+    case 'suprole':if(confirm('Supprimer ce rôle et toutes ses répliques ?')){journal=journal.filter(x=>x.id!==v);meta.supJ[v]=Date.now();saleJ.delete(v);sauver();F_.close();afficher()}break;
+    case 'razrole':if(confirm('Remettre la progression à zéro ?')){const r=journal.find(x=>x.id===v);r.repliques.forEach(x=>{x.su=0;x.rate=0;x.dernier=''});touchJ(r);sauver();voirRole(v);afficher()}break;
+    case 'edrepl':edRepl={id:v,i:+i};voirRole(v);{const t=$('#rTxt');if(t){t.scrollIntoView({block:'center'});($('#rSig')&&!$('#rSig').value?$('#rQui'):t).focus()}}break;
+    case 'annulrepl':{const id2=edRepl&&edRepl.id;edRepl=null;if(id2)voirRole(id2)}break;
+    case 'okrepl':{const r=journal.find(x=>x.id===edRepl.id),t=$('#rTxt').value.trim();if(!t){alert('Écris ta réplique.');break}
+      const x={signalQui:$('#rQui').value.trim(),signal:$('#rSig').value.trim(),texte:t};
+      if(edRepl.i<0)r.repliques.push({...x,su:0,rate:0,dernier:''});else{const old=r.repliques[edRepl.i];const ch=old.texte!==t;Object.assign(old,x);if(ch){old.dernier='';old.su=0;old.rate=0}}
+      touchJ(r);sauver();const id2=r.id;edRepl=null;voirRole(id2);afficher()}break;
+    case 'suprepl':if(confirm('Supprimer cette réplique ?')){const r=journal.find(x=>x.id===v);r.repliques.splice(+i,1);touchJ(r);sauver();voirRole(v);afficher()}break;
+    case 'collerscene':{const r=journal.find(x=>x.id===v);$('#zoneColler').innerHTML=`<div class="ed"><label style="margin-top:0">Colle le texte de la scène</label><p class="note">Chaque réplique doit commencer par le nom du personnage (« CYRANO. », « CYRANO : » ou « Cyrano : »). Les indications entre parenthèses sont gardées.</p><textarea id="scTexte" rows="8"></textarea><label>Mon personnage</label><input id="scPerso" value="${esc(r.personnage)}"><div class="actions"><button class="plein" data-a="decouper" data-v="${esc(v)}">Découper</button><button data-a="voirrole" data-v="${esc(v)}">Annuler</button></div><div id="scRes"></div></div>`;$('#scTexte').focus()}break;
+    case 'decouper':{const res=decouperScene($('#scTexte').value,$('#scPerso').value);window._decoupe=res;
+      $('#scRes').innerHTML=!res.blocs.length?'<p class="note">Aucune réplique reconnue : vérifie que chaque réplique commence par le nom du personnage suivi d’un point ou de deux-points.</p>'
+        :`<p class="note">${res.blocs.length} répliques reconnues (${[...new Set(res.blocs.map(x=>x.qui))].map(esc).join(', ')}), dont <b>${res.repl.length}</b> pour ${esc($('#scPerso').value||'ton personnage')}.</p>${res.repl.slice(0,3).map(x=>`<div class="repl"><div class="sig"><small>${esc(x.signalQui||'Début')}</small>${esc(x.signal.slice(0,120))}</div><div class="moi">${esc(x.texte.slice(0,160))}</div></div>`).join('')}${res.repl.length?`<div class="actions"><button class="plein" data-a="ajouterscene" data-v="${esc(v)}">Ajouter ces ${res.repl.length} répliques</button></div>`:''}`}break;
+    case 'ajouterscene':{const r=journal.find(x=>x.id===v),res=window._decoupe;if(!res)break;if(!r.personnage&&$('#scPerso').value.trim())r.personnage=$('#scPerso').value.trim();
+      res.repl.forEach(x=>r.repliques.push({...x,su:0,rate:0,dernier:''}));touchJ(r);sauver();window._decoupe=null;voirRole(v);afficher()}break;
+    case 'entrainer':entrainer(v,k==='rate');break;
+    case 'entindice':ent.mots++;carteEnt();break;
+    case 'entrevele':ent.revele=true;carteEnt();break;
+    case 'entres':{const r=journal.find(x=>x.id===ent.id),x=r.repliques[ent.ordre[ent.k]];if(v==='su'){x.su++;ent.su++}else{x.rate++;ent.rate++}x.dernier=v;touchJ(r);sauver();ent.k++;ent.mots=0;ent.revele=false;carteEnt()}break;
     case 'plus':lim[k]=(lim[k]||(b.dataset.pas?30:PAS))+(+p||+b.dataset.pas||PAS);afficher();break;
     case 'sans':F.sans=!F.sans;afficher();break;
     case 'annee':anneeGraph+=+d;afficher();break;
@@ -643,7 +680,7 @@ document.addEventListener('input',e=>{
   if(e.target.classList&&e.target.classList.contains('edtexte'))sauverTexte();
   if(e.target.id==='edQui'||e.target.id==='edAutre'){}
   if(e.target.id==='q'){if(vue==='accueil'&&e.target.value.trim())vue='recherche';else if(vue==='recherche'&&!e.target.value.trim())vue='accueil';lim={};afficher()}
-  if(e.target.name==='titre'){const f=e.target.form,d=memesTitres(e.target.value,f&&f.elements.auteur?f.elements.auteur.value:'').filter(l=>l.id!==fId)[0];$('#doublon').textContent=d?`Tu as déjà « ${d.titre} »${d.auteur?' de '+d.auteur:''}.`:''}
+  if(e.target.name==='titre'&&e.target.form&&e.target.form.id==='form'){const f=e.target.form,d=memesTitres(e.target.value,f&&f.elements.auteur?f.elements.auteur.value:'').filter(l=>l.id!==fId)[0];$('#doublon').textContent=d?`Tu as déjà « ${d.titre} »${d.auteur?' de '+d.auteur:''}.`:''}
   if(e.target.id==='dAuteur'){dash.auteur=e.target.value;clearTimeout(window._ta);window._ta=setTimeout(()=>{const p=e.target.selectionStart;afficher();const n=$('#dAuteur');if(n){n.focus();n.setSelectionRange(p,p)}},350)}
   if(e.target.id==='ajDans'||e.target.id==='ajCont'){const id=optLivres.get(e.target.value);if(id){const arr=e.target.id==='ajDans'?fDans:fContient;if(!arr.includes(id))arr.push(id);e.target.value='';chipsLiens()}}
 });
@@ -663,6 +700,7 @@ document.addEventListener('change',async e=>{
     if((lu||ec)&&!fLuPar.size&&!deja&&meta.lecteur){fLuPar.add(meta.lecteur);if(![...$$('#pLu [data-v]')].some(x=>x.dataset.v===meta.lecteur)){const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=meta.lecteur;nb.textContent=meta.lecteur;$('#pLu [data-a=nouveaulu]').before(nb)}}
     $$('#pLu [data-v]').forEach(x=>x.classList.toggle('on',fLuPar.has(x.dataset.v)));
   }
+  if(t.id==='photoSortie'){const fic=t.files[0];if(fic){const c=await fichierVersImage(fic);if(c){fPhoto=c;formModifie=true}}}
   if(t.id==='photocouv'){const fic=t.files[0];if(fic){const c=await fichierVersImage(fic);if(c){couvForm=c;majApercu()}}}
   if(t.id==='photolivre'){
     const fic=t.files[0];if(!fic)return;$('#msgisbn').textContent='Lecture de la photo…';
@@ -671,20 +709,205 @@ document.addEventListener('change',async e=>{
     else{const c=await fichierVersImage(fic);if(c&&couvForm===undefined){couvForm=c;majApercu()}fVia='Photo';const f=$('#form');if(f)f.elements.aCompleter.checked=true;$('#msgisbn').textContent='Pas de code-barres lisible : la photo sert de couverture. Remplis le titre (la fiche sera marquée « À compléter »).'}
   }
   if(t.id==='fichierBandeau'){const f=t.files[0];t.value='';if(f){const c=await versBandeau(f);if(c){await setCouv('__bandeau',c);sauver();bandeau()}}}
-  if(t.id==='fichier'||t.id==='fichier2'){const f=t.files[0];t.value='';if(f){const r=await importerFichier(f,t.id==='fichier2');if(r){afficher();alert(`${r.n} livre(s) ajouté(s), ${r.comp} fiche(s) existante(s) complétée(s), ${r.ign} inchangé(s) ou ignoré(s).`)}}}
+  if(t.id==='fichier'||t.id==='fichier2'){const f=t.files[0];t.value='';if(f){const r=await importerFichier(f,t.id==='fichier2');if(r){afficher();if(r.j&&!r.n&&!r.comp){alert(`${r.j} élément(s) ajouté(s) au journal culturel.`)}else alert(`${r.j?r.j+' élément(s) de journal · ':''}${r.n} livre(s) ajouté(s), ${r.comp} fiche(s) existante(s) complétée(s), ${r.ign} inchangé(s) ou ignoré(s).`)}}}
 });
+/* ============ Journal culturel ============ */
+let jmode='fil',jtype='',jFiltreAVoir=false,fAvec=new Set(),fPhoto,fSortieId,fRoleId;
+const LIB_TYPE={'Théâtre':{auteur:'Auteur',mise:'Mise en scène',distribution:'Distribution',lieu:'Théâtre'},
+  'Cinéma':{auteur:'Réalisateur',mise:'',distribution:'Acteurs',lieu:'Cinéma ou plateforme'},
+  'Musée':{auteur:'Artiste(s)',mise:'Commissaire',distribution:'',lieu:'Musée'},
+  'Concert · Opéra · Danse':{auteur:'Compositeur ou chorégraphe',mise:'Mise en scène ou direction',distribution:'Interprètes',lieu:'Salle'},
+  'Autre':{auteur:'Auteur ou artiste',mise:'',distribution:'Avec',lieu:'Lieu'}};
+const COUL_TYPE={'Théâtre':'#7a2433','Cinéma':'#25496e','Musée':'#8a5e12','Concert · Opéra · Danse':'#1e5a3a','Autre':'#5a4a6e'};
+const COURT_TYPE={'Théâtre':'Théâtre','Cinéma':'Cinéma','Musée':'Musées','Concert · Opéra · Danse':'Concerts','Autre':'Autres'};
+const MOIS_C=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const MOIS_L=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const joursAvant=d=>{if(!d)return null;const a=new Date(d+'T00:00:00'),b=new Date(aujourdhui()+'T00:00:00');return Math.round((a-b)/864e5)};
+const textJ=o=>norm([o.titre,o.auteur,o.mise,o.distribution,o.lieu,o.type,o.avis,o.phrases,o.personnage,(o.repliques||[]).map(r=>r.texte).join(' ')].join(' '));
+function filtreJ(items){const mots=norm($('#q').value).split(' ').filter(Boolean);return mots.length?items.filter(o=>{const t=textJ(o);return mots.every(m=>t.includes(m))}):items}
+const pctRole=r=>r.repliques.length?Math.round(r.repliques.filter(x=>x.dernier==='su').length/r.repliques.length*100):0;
+
+function carteSortie(o){
+  const d=o.date?o.date.split('-'):null;
+  return `<button class="jcarte${o.statut==='À voir'?' avoir':''}" data-sortie="${esc(o.id)}">
+   <span class="jdate">${d?`<b>${+d[2]}</b><small>${MOIS_C[+d[1]-1]}</small>`:'<small>sans date</small>'}</span>
+   <span class="jcorps"><span class="jtype" style="color:${COUL_TYPE[o.type]}">${esc(o.type)}${o.statut==='À voir'&&o.dateFin?` · jusqu’au ${dateFr(o.dateFin)}`:''}</span>
+   <b>${esc(o.titre)||'<i>sans titre</i>'}</b><span class="jsous">${[o.auteur,o.lieu].filter(Boolean).map(esc).join(' · ')}</span>
+   <span class="jmeta">${o.note!==''?`<span class="jnote">${String(o.note).replace('.',',')}/10</span>`:''}${o.coeur?'<span class="jcoeur">♥</span>':''}${o.avec.length?`<span>avec ${esc(o.avec.join(', '))}</span>`:''}${o.statut==='À voir'&&o.dateFin&&joursAvant(o.dateFin)!==null&&joursAvant(o.dateFin)>=0?`<span class="jurgent">plus que ${joursAvant(o.dateFin)} j</span>`:''}</span></span></button>`;
+}
+function vJournal(){
+  const an=new Date().getFullYear(),toutes=sorties();
+  const vuesAn=toutes.filter(o=>o.statut==='Vu'&&(o.date||'').startsWith(String(an)));
+  const compteurs=TYPES_SORTIE.filter(t=>t!=='Autre'||vuesAn.some(o=>o.type==='Autre')).map(t=>{const n=vuesAn.filter(o=>o.type===t).length;
+    return `<button class="jcompteur${jtype===t&&jmode==='fil'?' on':''}" data-a="jtype" data-v="${esc(t)}"><span style="color:${COUL_TYPE[t]}">${COURT_TYPE[t]}</span><b>${n}</b></button>`}).join('');
+  const rls=roles(),encours=rls.slice().sort((a,b)=>b.maj-a.maj)[0];
+  const onglets=`<div class="chips"><button class="${jmode==='fil'&&!jtype&&!jFiltreAVoir?'on':''}" data-a="jtout">Tout</button>${TYPES_SORTIE.map(t=>`<button class="${jmode==='fil'&&jtype===t?'on':''}" data-a="jtype" data-v="${esc(t)}">${COURT_TYPE[t]}</button>`).join('')}<button class="${jFiltreAVoir?'on':''}" data-a="javoir">À voir</button><button class="${jmode==='roles'?'on':''}" data-a="jroles">Mes répliques</button></div>`;
+  const alerte=session&&meta.journalAbsent?`<div class="banniere">Le journal reste pour l’instant sur cet appareil : la base en ligne n’a pas encore de table « journal ». Ajoute-la dans Supabase (SQL Editor, voir le mode d’emploi) pour le partager entre vos téléphones.</div>`:'';
+  if(jmode==='roles')return alerte+onglets+vRoles();
+  const tete=`<p class="note" style="text-align:center;margin:0 0 6px">Votre année culturelle ${an} : ${vuesAn.length} sortie${vuesAn.length>1?'s':''}</p><div class="jcompteurs">${compteurs}</div>
+   <button class="jrepl" data-a="jroles"><span><small>Mes répliques</small>${encours?esc(encours.titre)+(encours.personnage?' · '+esc(encours.personnage):''):'Apprendre un rôle, une scène, un poème'}</span>${encours?`<b>${pctRole(encours)} %<small>sues</small></b>`:'<b>+</b>'}</button>`;
+  let items=filtreJ(toutes);if(jtype)items=items.filter(o=>o.type===jtype);
+  const avoir=items.filter(o=>o.statut==='À voir').sort((a,b)=>(a.dateFin||a.date||'9999').localeCompare(b.dateFin||b.date||'9999'));
+  const vus=items.filter(o=>o.statut==='Vu').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.ajouteLe-a.ajouteLe);
+  if(!toutes.length)return alerte+onglets+tete+vide('Ton journal est vide','Touche le <b style="display:inline">+</b> en bas à droite pour noter une pièce, un film, un musée ou un concert. Tu peux aussi noter ce que tu as envie de voir, avec sa date limite.');
+  let html='';
+  if(avoir.length)html+=`<div class="titrevue"><span>À voir</span><span>${avoir.length}</span></div>${avoir.map(carteSortie).join('')}`;
+  if(!jFiltreAVoir){let mc='';
+    for(const o of vus){const m=o.date?MOIS_L[+o.date.slice(5,7)-1]+' '+o.date.slice(0,4):'Sans date';if(m!==mc){mc=m;html+=`<div class="titrevue"><span>${m}</span><span>${vus.filter(x=>(x.date?MOIS_L[+x.date.slice(5,7)-1]+' '+x.date.slice(0,4):'Sans date')===m).length}</span></div>`}html+=carteSortie(o)}}
+  return alerte+onglets+tete+(html||vide('Rien ici','Change de filtre ou de recherche.'));
+}
+/* ---- fiche d'une sortie ---- */
+function voirSortie(id){
+  const o=journal.find(x=>x.id===id);if(!o)return;const L=LIB_TYPE[o.type],livre=o.livreId&&livres.find(l=>l.id===o.livreId);
+  const lignes=[[L.lieu,o.lieu],[L.auteur,o.auteur],[L.mise,o.mise],[L.distribution,o.distribution],['Vu par',o.statut==='Vu'?o.avec.join(', '):''],['Avec',o.statut==='À voir'?o.avec.join(', '):''],['Jusqu’au',o.statut==='À voir'?dateFr(o.dateFin):'']].filter(([k,v])=>k&&v);
+  const rl=roles().filter(r=>r.sortieId===o.id);
+  ouvrir(`<button data-a="fermer">← Retour</button>
+   <div class="tete">${couvs[o.id]?`<img class="grande" src="${esc(couvs[o.id])}" alt="">`:''}<div>
+    <p class="jtype" style="color:${COUL_TYPE[o.type]};margin-top:16px">${esc(o.type)}${o.date?' · '+(o.statut==='À voir'?'prévu le ':'')+dateFr(o.date):''}${o.statut==='À voir'?' · <b>à voir</b>':''}</p>
+    <h2 style="margin-top:2px">${esc(o.titre)}</h2>${o.auteur?`<div class="auteur">${esc(o.auteur)}</div>`:''}
+    <div class="jmeta">${o.note!==''?`<span class="jnote">${String(o.note).replace('.',',')}/10</span>`:''}${o.coeur?'<span class="jcoeur">♥ coup de cœur</span>':''}</div></div></div>
+   ${lignes.length?`<dl style="margin-top:14px">${lignes.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}
+   ${livre?`<p style="margin-top:10px"><span class="lbl">Œuvre liée</span> <a class="lien" style="display:inline" data-id="${esc(livre.id)}">${esc(livre.titre)}${livre.auteur?' — '+esc(livre.auteur):''}</a> <small class="note">(dans votre bibliothèque)</small></p>`:''}
+   <h3>Ce que j’en ai pensé</h3>${o.avis?`<p class="texte">${esc(o.avis)}</p>`:'<p class="note">Rien encore : « Modifier » pour l’écrire.</p>'}
+   ${o.phrases?`<h3>Répliques et phrases marquantes</h3>${o.phrases.split(/\n\s*\n|\n/).filter(Boolean).map(t=>`<blockquote>${esc(t)}</blockquote>`).join('')}`:''}
+   ${rl.length?`<h3>Rôles appris</h3>${rl.map(r=>`<button class="lib" data-role="${esc(r.id)}"><b>${esc(r.personnage||r.titre)}</b><small>${pctRole(r)} % sues · ${r.repliques.length} répliques</small></button>`).join('')}`:''}
+   <div class="actions"><button class="plein" data-a="modsortie" data-v="${esc(o.id)}">Modifier</button>${o.statut==='À voir'?`<button data-a="jvu" data-v="${esc(o.id)}">✔ Je l’ai vu</button>`:''}<button data-a="nvrole" data-v="${esc(o.id)}">Apprendre des répliques</button><button class="danger" data-a="supsortie" data-v="${esc(o.id)}">Supprimer</button></div>`);
+}
+/* ---- formulaire d'une sortie ---- */
+function editerSortie(id,pre={}){
+  const o=id?journal.find(x=>x.id===id):normaliserJ({kind:'sortie',type:jtype||'Théâtre',statut:jFiltreAVoir?'À voir':'Vu',date:jFiltreAVoir?'':aujourdhui(),avec:meta.lecteur?[meta.lecteur]:[],...pre});
+  fSortieId=id||'';fAvec=new Set(o.avec);fPhoto=undefined;formModifie=false;
+  const lec=[...new Set([...lecteurs(),...o.avec])];
+  ouvrir(`<h2 style="font-size:28px">${id?'Modifier la sortie':'Nouvelle sortie'}</h2>
+  <form id="formS">
+   <label>Quoi ?</label><div class="puces" id="pType">${TYPES_SORTIE.map(t=>`<button type="button" data-a="stype" data-v="${esc(t)}" class="${o.type===t?'on':''}">${esc(t)}</button>`).join('')}</div><input type="hidden" name="type" value="${esc(o.type)}">
+   <label>Statut</label><div class="puces"><button type="button" data-a="sstatut" data-v="Vu" class="${o.statut==='Vu'?'on':''}">Vu</button><button type="button" data-a="sstatut" data-v="À voir" class="${o.statut==='À voir'?'on':''}">À voir</button></div><input type="hidden" name="statut" value="${esc(o.statut)}">
+   <label>Titre *</label><input name="titre" required value="${esc(o.titre)}" placeholder="Titre de la pièce, du film, de l’exposition…">
+   <div id="champsType"></div>
+   <div class="deux"><div><label id="lblDate">${o.statut==='À voir'?'Prévu le (si réservé)':'Date'}</label><input type="date" name="date" value="${esc(o.date)}"></div><div id="blocFin" ${o.statut==='À voir'?'':'hidden'}><label>Jusqu’au</label><input type="date" name="dateFin" value="${esc(o.dateFin)}"></div></div>
+   <label id="lblAvec">${o.statut==='À voir'?'Avec qui ?':'Vu par'}</label><div class="puces" id="pAvec">${lec.map(n=>`<button type="button" data-a="savec" data-v="${esc(n)}" class="${fAvec.has(n)?'on':''}">${esc(n)}</button>`).join('')}<button type="button" data-a="savecplus">＋ Autre personne</button></div>
+   <div class="deux"><div><label>Note /10</label><input name="note" inputmode="decimal" value="${esc(o.note)}"></div><div><label class="ck" style="margin-top:34px"><input type="checkbox" name="coeur" ${o.coeur?'checked':''}> Coup de cœur ♥</label></div></div>
+   <label>Œuvre liée (un livre de la bibliothèque)</label><input name="livre" list="dlLivres" value="${esc((livres.find(l=>l.id===o.livreId)||{}).titre||'')}" placeholder="Ex. le texte de la pièce"><datalist id="dlLivres">${livres.map(l=>`<option value="${esc(l.titre)}">${esc(l.auteur)}</option>`).join('')}</datalist>
+   <label>Ce que j’en ai pensé</label><textarea name="avis" rows="4">${esc(o.avis)}</textarea>
+   <label>Répliques et phrases marquantes</label><textarea name="phrases" rows="3" placeholder="Une par ligne">${esc(o.phrases)}</textarea>
+   <label>Photo du billet ou de l’affiche</label><input type="file" accept="image/*" id="photoSortie">${couvs[o.id]?`<img class="mini" src="${esc(couvs[o.id])}" alt="">`:''}
+   <div class="actions"><button class="plein" type="submit">Enregistrer</button><button type="button" data-a="${id?'voirsortie':'fermer'}" data-v="${esc(id||'')}">Annuler</button></div>
+  </form>`);
+  majChampsType(o);
+}
+function majChampsType(o){
+  const f=$('#formS');if(!f)return;const t=f.elements.type.value,L=LIB_TYPE[t];
+  const val=k=>f.elements[k]?f.elements[k].value:(o?o[k]:'');
+  $('#champsType').innerHTML=['auteur','mise','distribution','lieu'].filter(k=>L[k]).map(k=>`<label>${L[k]}</label><input name="${k}" value="${esc(val(k)||'')}">`).join('');
+}
+async function enregistrerSortie(f){
+  const d=Object.fromEntries(new FormData(f));
+  if(!d.titre.trim()){alert('Indique au moins le titre.');return}
+  const ancien=fSortieId?journal.find(x=>x.id===fSortieId):null;
+  const livre=d.livre.trim()?livres.find(l=>norm(l.titre)===norm(d.livre)):null;
+  const o=normaliserJ({...(ancien||{}),...d,kind:'sortie',id:fSortieId||undefined,avec:[...fAvec],coeur:!!d.coeur,livreId:livre?livre.id:'',ajouteLe:ancien?ancien.ajouteLe:Date.now()});
+  for(const k of ['auteur','mise','distribution','lieu'])if(!(k in d))o[k]=ancien?ancien[k]:'';
+  if(ancien)Object.assign(ancien,o);else journal.push(o);
+  const cible=ancien||o;touchJ(cible);
+  if(typeof fPhoto==='string')await setCouv(cible.id,fPhoto);
+  sauver();afficher();voirSortie(cible.id);
+}
+
+/* ---- Répliques : rôles à apprendre ---- */
+function vRoles(){
+  const rs=filtreJ(roles()).sort((a,b)=>b.maj-a.maj);
+  const intro=`<div class="intro"><b>Mes répliques</b> : un rôle, une scène, un poème à dire… Chaque réplique est rangée avec celle qui la précède (le « signal »), comme apprennent les comédiens. Tu peux coller le texte d’une scène entière : l’appli la découpe toute seule.</div>`;
+  const nouv=`<div class="actions" style="margin:0 0 10px"><button class="plein" data-a="nvrole">+ Nouveau rôle</button></div>`;
+  if(!rs.length)return intro+nouv;
+  return intro+nouv+rs.map(r=>{const p=pctRole(r),ar=r.repliques.filter(x=>x.dernier==='rate').length;
+    return `<button class="jrole" data-role="${esc(r.id)}"><span class="jrtete"><b>${esc(r.titre)||'Sans titre'}</b><em>${p} %</em></span><span class="jsous">${[r.personnage,r.scene,r.repliques.length+' réplique'+(r.repliques.length>1?'s':'')].filter(Boolean).map(esc).join(' · ')}${ar?` · <span class="jurgent">${ar} à revoir</span>`:''}</span><span class="jbarre"><i style="width:${p}%"></i></span></button>`}).join('');
+}
+function voirRole(id){
+  const r=journal.find(x=>x.id===id);if(!r)return;const s=r.sortieId&&journal.find(x=>x.id===r.sortieId),l=r.livreId&&livres.find(x=>x.id===r.livreId);
+  const ed=edRepl&&edRepl.id===id?edRepl:null;
+  const ligne=(x,i)=>ed&&ed.i===i?formRepl(x):`<div class="repl"><div class="sig">${x.signal?`<small>${esc(x.signalQui||'Signal')}</small>${esc(x.signal)}`:'<small>Début</small><i>(pas de signal : c’est toi qui commences)</i>'}</div><div class="moi"><small>${esc(r.personnage||'Moi')}</small>${esc(x.texte)}</div><div class="replbas"><span class="${x.dernier==='su'?'ok':x.dernier==='rate'?'ko':''}">${x.dernier==='su'?'✔ sue':x.dernier==='rate'?'✘ à revoir':'pas encore travaillée'}</span><span><button class="mini" data-a="edrepl" data-v="${esc(id)}" data-i="${i}">Modifier</button> <button class="mini" data-a="suprepl" data-v="${esc(id)}" data-i="${i}">Supprimer</button></span></div></div>`;
+  ouvrir(`<button data-a="fermer">← Retour</button>
+   <p class="jtype" style="margin-top:16px;color:#7a2433">Rôle · ${pctRole(r)} % su</p><h2 style="margin-top:2px">${esc(r.titre)||'Sans titre'}</h2>
+   <div class="auteur">${[r.personnage,r.auteur].filter(Boolean).map(esc).join(' · ')}</div>
+   ${r.scene?`<p class="note">${esc(r.scene)}</p>`:''}${s?`<p><span class="lbl">Sortie liée</span> <a class="lien" style="display:inline" data-sortie="${esc(s.id)}">${esc(s.titre)}</a></p>`:''}${l?`<p><span class="lbl">Livre lié</span> <a class="lien" style="display:inline" data-id="${esc(l.id)}">${esc(l.titre)}</a></p>`:''}
+   <div class="actions"><button class="plein" data-a="entrainer" data-v="${esc(id)}" ${r.repliques.length?'':'disabled'}>S’entraîner (${r.repliques.length})</button>${r.repliques.some(x=>x.dernier==='rate')?`<button data-a="entrainer" data-v="${esc(id)}" data-k="rate">Seulement les « à revoir »</button>`:''}</div>
+   <h3>Répliques</h3>${r.repliques.map(ligne).join('')||'<p class="note">Aucune réplique pour l’instant.</p>'}
+   ${ed&&ed.i===-1?formRepl({signalQui:'',signal:'',texte:''}):`<div class="actions"><button data-a="edrepl" data-v="${esc(id)}" data-i="-1">+ Ajouter une réplique</button><button data-a="collerscene" data-v="${esc(id)}">Coller une scène entière</button></div>`}
+   <div id="zoneColler"></div>
+   <div class="actions" style="margin-top:28px"><button data-a="modrole" data-v="${esc(id)}">Modifier le rôle</button>${r.repliques.some(x=>x.dernier)?`<button data-a="razrole" data-v="${esc(id)}">Remettre à zéro</button>`:''}<button class="danger" data-a="suprole" data-v="${esc(id)}">Supprimer le rôle</button></div>`);
+}
+let edRepl=null;
+const formRepl=x=>`<div class="ed"><label style="margin-top:0">Réplique qui précède (le signal) — facultatif</label><div class="deux" style="grid-template-columns:1fr 2fr"><input id="rQui" placeholder="Personnage" value="${esc(x.signalQui)}"><input id="rSig" placeholder="Fin de sa réplique…" value="${esc(x.signal)}"></div><label>Ma réplique</label><textarea id="rTxt" rows="4">${esc(x.texte)}</textarea><div class="actions"><button class="plein" data-a="okrepl">Enregistrer</button><button data-a="annulrepl">Annuler</button></div></div>`;
+function editerRole(id,pre={}){
+  const r=id?journal.find(x=>x.id===id):normaliserJ({kind:'role',...pre});fRoleId=id||'';
+  const so=sorties();
+  ouvrir(`<h2 style="font-size:28px">${id?'Modifier le rôle':'Nouveau rôle'}</h2><form id="formR">
+   <label>Œuvre (pièce, film, poème…) *</label><input name="titre" required value="${esc(r.titre)}">
+   <div class="deux"><div><label>Auteur</label><input name="auteur" value="${esc(r.auteur)}"></div><div><label>Mon personnage</label><input name="personnage" value="${esc(r.personnage)}" placeholder="Ex. CYRANO"></div></div>
+   <label>Passage (acte, scène…)</label><input name="scene" value="${esc(r.scene)}" placeholder="Ex. Acte I, scène 4">
+   <label>Lier à une sortie (facultatif)</label><select name="sortieId"><option value="">—</option>${so.map(s=>`<option value="${esc(s.id)}" ${s.id===r.sortieId?'selected':''}>${esc(s.titre)}${s.date?' ('+dateFr(s.date)+')':''}</option>`).join('')}</select>
+   <label>Lier à un livre (facultatif)</label><input name="livre" list="dlLivresR" value="${esc((livres.find(l=>l.id===r.livreId)||{}).titre||'')}"><datalist id="dlLivresR">${livres.map(l=>`<option value="${esc(l.titre)}">${esc(l.auteur)}</option>`).join('')}</datalist>
+   <div class="actions"><button class="plein" type="submit">Enregistrer</button><button type="button" data-a="${id?'voirrole':'fermer'}" data-v="${esc(id||'')}">Annuler</button></div></form>`);
+}
+function enregistrerRole(f){
+  const d=Object.fromEntries(new FormData(f));if(!d.titre.trim()){alert('Indique au moins l’œuvre.');return}
+  const ancien=fRoleId?journal.find(x=>x.id===fRoleId):null,livre=d.livre.trim()?livres.find(l=>norm(l.titre)===norm(d.livre)):null;
+  const o=normaliserJ({...(ancien||{}),...d,kind:'role',id:fRoleId||undefined,livreId:livre?livre.id:'',repliques:ancien?ancien.repliques:[]});
+  if(ancien)Object.assign(ancien,o);else journal.push(o);const c=ancien||o;touchJ(c);sauver();afficher();voirRole(c.id);
+}
+/* Découpe un texte collé : chaque réplique commence par le nom du personnage en majuscules (« CYRANO. », « CYRANO : »)
+   ou par « Nom : ». Les répliques du personnage choisi deviennent des couples signal / réplique. */
+function decouperScene(txt,perso){
+  const blocs=[];let cur=null;
+  const MAJ="A-ZÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒÆ";
+  const reMaj=new RegExp(`^([${MAJ}][${MAJ}'’\\- ]{1,40}?)\\s*(?:,\\s*([^.:]{1,80}?))?\\s*(?:[.:—–]\\s*(.*))?$`);
+  const reNom=/^([A-ZÀÂÇÉÈÊÎÔÛ][a-zàâäçéèêëîïôöùûüœ'’\-]+(?: [A-ZÀÂÇÉÈÊÎÔÛa-z][a-zàâäçéèêëîïôöùûüœ'’\-]+)?)\s*:\s*(.*)$/;
+  for(const brut of txt.replace(/\r/g,'').split('\n')){
+    const l=brut.trim();if(!l){continue}
+    let m=l.match(reMaj),qui=null,texte='';
+    if(m&&/[A-ZÀ-Þ]{2}/.test(m[1])&&m[1]===m[1].toUpperCase()){qui=m[1].trim();texte=(m[2]?'('+m[2].trim()+') ':'')+(m[3]||'').trim()}
+    else if((m=l.match(reNom))){qui=m[1].trim();texte=m[2].trim()}
+    if(qui){cur={qui,texte:texte.trim()};blocs.push(cur)}
+    else if(cur)cur.texte+=(cur.texte?(/^\([^)]*\)$/.test(cur.texte)?' ':'\n'):'')+l;
+  }
+  const p=norm(perso);
+  const repl=[];
+  if(p)blocs.forEach((b,i)=>{if(norm(b.qui)===p||norm(b.qui).startsWith(p)){const prev=blocs[i-1];repl.push({signalQui:prev?prev.qui:'',signal:prev?prev.texte:'',texte:b.texte})}});
+  return {blocs,repl};
+}
+/* ---- entraînement ---- */
+let ent=null;
+function entrainer(id,seulRate){
+  const r=journal.find(x=>x.id===id);let ordre=r.repliques.map((x,i)=>i);if(seulRate)ordre=ordre.filter(i=>r.repliques[i].dernier==='rate');
+  ent={id,ordre,k:0,mots:0,revele:false,su:0,rate:0};carteEnt();
+}
+function carteEnt(){
+  const r=journal.find(x=>x.id===ent.id);
+  if(ent.k>=ent.ordre.length){ouvrir(`<div class="entr fin"><h2>Séance terminée</h2><p>${ent.su} sue${ent.su>1?'s':''} · ${ent.rate} à revoir</p><p class="note">Le rôle est maintenant à ${pctRole(r)} %.</p><div class="actions">${ent.rate?`<button class="plein" data-a="entrainer" data-v="${esc(r.id)}" data-k="rate">Reprendre les « à revoir »</button>`:''}<button data-a="voirrole" data-v="${esc(r.id)}">Retour au rôle</button></div></div>`);F_.classList.add('sombre');return}
+  const x=r.repliques[ent.ordre[ent.k]],md=x.texte.match(/^(\([^)]*\)\s*)([\s\S]*)$/),dida=md?md[1]:'',corps=md?md[2]:x.texte,mots=corps.split(/(\s+)/),vis=dida+(ent.revele?corps:mots.slice(0,ent.mots*2).join(''));
+  ouvrir(`<div class="entr"><div class="entete"><button data-a="voirrole" data-v="${esc(r.id)}">✕ Arrêter</button><span>Réplique ${ent.k+1} / ${ent.ordre.length}</span></div>
+   <div class="prog"><i style="width:${Math.round(ent.k/ent.ordre.length*100)}%"></i></div>
+   <p class="jtype">${esc(r.titre)}${r.scene?' · '+esc(r.scene):''}</p>
+   <div class="sig"><small>${esc(x.signalQui||'Début')}</small>${x.signal?esc(x.signal):'<i>C’est toi qui commences.</i>'}</div>
+   <div class="moi"><small>${esc(r.personnage||'Moi')} — à toi</small><p>${esc(vis)}${ent.revele||ent.mots*2>=mots.length?'':' <span class="cache"></span>'}</p>${ent.revele?'':'<p class="note">Dis ta réplique à voix haute, puis vérifie. « Un indice » dévoile le mot suivant.</p>'}</div>
+   ${ent.revele?`<div class="deux"><button class="ko" data-a="entres" data-v="rate">✘ À revoir</button><button class="ok" data-a="entres" data-v="su">✔ Je savais</button></div>`:`<div class="deux"><button data-a="entindice">Un indice</button><button class="plein" data-a="entrevele">Révéler</button></div>`}</div>`);
+  F_.classList.add('sombre');
+}
+
 document.addEventListener('submit',e=>{
   e.preventDefault();
+  if(e.target.id==='formS'){enregistrerSortie(e.target);return}
+  if(e.target.id==='formR'){enregistrerRole(e.target);return}
   const st=e.target.elements.statut.value;
   const dejaOk=st==='Lu'?fLectures>0:st==='En cours'?fEncours>0:true;
   if((st==='Lu'||st==='En cours')&&!fLuPar.size&&!dejaOk){$('#msglecteur').textContent='Indique qui '+(st==='Lu'?'a lu':'lit')+' ce livre : choisis un prénom (ou « Autre personne ») avant d’enregistrer.';focusChamp('luPar');return}
   const r=enregistrer(e.target);if(!r)return;
   const fin=async()=>{if(couvForm===null)await delCouv(r.l.id);else if(typeof couvForm==='string')await setCouv(r.l.id,couvForm);sauver();afficher();voir(r.l.id)};fin();
 });
-for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!==d)return;if(d===F_&&$('#form')&&formModifie&&!confirm('Fermer sans enregistrer les modifications ?'))return;d.close()});
-document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form'))formModifie=true},true);
-F_.addEventListener('close',()=>{if(edition)fermerEdition();if(invChoix){const f=invChoix;invChoix=null;f({k:'fin'})}afficher()});
-$('#ajouter').onclick=()=>editer();
+for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!==d)return;if(d===F_&&($('#form')||$('#formS')||$('#formR'))&&formModifie&&!confirm('Fermer sans enregistrer les modifications ?'))return;d.close()});
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form,#formS,#formR'))formModifie=true},true);
+F_.addEventListener('close',()=>{F_.classList.remove('sombre');edRepl=null;if(edition)fermerEdition();if(invChoix){const f=invChoix;invChoix=null;f({k:'fin'})}afficher()});
+$('#ajouter').onclick=()=>{if(vue==='journal'){if(jmode==='roles')editerRole();else editerSortie()}else editer()};
 $('#scanbtn').onclick=verifier;
 $('#sync').onclick=()=>{if(!enLigne())alert('Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else if(etatSync==='erreur'){alert('La base en ligne a refusé la demande.\n\nDétail technique : '+erreurSync+'\n\nEnvoie ce message à Claude.');synchroniser()}else synchroniser()};
 addEventListener('resize',()=>{bandeau()});
