@@ -1,7 +1,7 @@
 'use strict';
 /* ============ Constantes ============ */
 const CLE='bibliotheque.v2', ANC='bibliotheque.v1';
-const GENRES=['Roman','Classique','Policier / Thriller','Science-fiction / Fantasy','Poésie','Théâtre','Essai','Histoire','Biographie / Mémoires','Philosophie','Jeunesse','BD / Manga','Géopolitique / Relations internationales','Religion','Sciences','Économie','Droit','Politique / Société','Écologie / Agriculture'];
+const GENRES=['Roman','Classique','Policier / Thriller','Science-fiction / Fantasy','Poésie','Théâtre','Essai','Histoire','Biographie / Mémoires','Philosophie','Psychologie','Sociologie & Anthropologie','Jeunesse','BD / Manga','Géopolitique / Relations internationales','Religion','Sciences','Économie','Droit','Politique / Société','Écologie / Agriculture'];
 const P_AI='Je l’ai',P_VEUX='Je le veux',P_EMP='Emprunté',POSS=[P_AI,P_VEUX,P_EMP];
 const STATUTS=['À lire','En cours','Lu','Abandonné'],LANGUES=['Français','Anglais','Autre'],FORMATS=['Broché','Poche','Relié','Numérique','Audio'],ETAGERES=['Salon','Chambre','Bureau','Cave','Cartons'];
 const COULEURS=['#7b2d26','#1f4e5f','#2f5233','#5a3d6b','#8a5a22','#24395c','#6e2446','#3f3a36'];
