@@ -526,13 +526,14 @@ async function inventaire(){
     ouvrir(`<p class="invtitre">Inventaire · ISBN ${isbn}</p>
       ${info?`<div class="tete">${info.couverture?`<img class="grande" src="${esc(info.couverture)}" alt="">`:''}<div><h2 style="font-size:26px">${esc(info.titre)}</h2><div class="auteur">${esc(info.auteur||'')}</div><p class="note">${[info.editeur,info.pages?info.pages+' pages':''].filter(Boolean).map(esc).join(' · ')}</p></div></div>`
         :`<h2 style="font-size:26px">${reseau?'Livre introuvable en ligne':'Pas de réseau'}</h2><p class="note">${reseau?esc(diagTexte())+'<br>':''}Choisis la fiche à la main ci-dessous${reseau?'':', ou réessaie plus tard'}.</p>`}
-      ${cands.length?`<h3>${cands.length>1?'Lequel est-ce ?':'Est-ce bien ce livre ?'}</h3>${cands.map(choixLivre).join('')}`:info?'<p class="note">Aucune fiche de ta bibliothèque ne semble correspondre.</p>':''}
+      ${cands.length?`<h3>${cands.length>1?'Lequel est-ce ? Touche la bonne fiche pour enregistrer l’ISBN':'Est-ce bien ce livre ?'}</h3>${cands.map(choixLivre).join('')}`:info?'<p class="note">Aucune fiche de ta bibliothèque ne semble correspondre.</p>':''}
       <h3>${cands.length?'Une autre fiche ?':'Chercher la fiche'}</h3><input id="invq" placeholder="Titre ou auteur…" value=""><div id="invres"></div>
-      <div class="actions">${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button>`:''}<button data-a="invpasser">Passer</button><button data-a="invfin">Terminer</button></div>`);
+      <div class="actions">${cands.length===1?`<button class="plein" data-a="invassoc" data-id="${esc(cands[0].id)}">✔ Enregistrer et continuer</button><button data-a="invassocfin" data-id="${esc(cands[0].id)}">Enregistrer et terminer</button><button data-a="invpasser">Ce n’est pas ce livre : passer</button>`
+        :`${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button>`:''}<button data-a="invpasser">Passer sans enregistrer</button><button data-a="invfin">Terminer</button>`}</div>`);
     const r=await attendreChoix();
     if(r.k==='fin'){F_.close();break}
     if(r.k==='passer'){inv.msg='Livre passé.';continue}
-    if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id);l.isbn=isbn;if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=`✔ Associé : « ${esc(l.titre)} »`;continue}
+    if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id);l.isbn=isbn;if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=`✔ Associé : « ${esc(l.titre)} »`;if(r.fin){F_.close();break}continue}
     if(r.k==='nouveau'){const l=normaliser({...info,isbn,possession:P_AI,via:'ISBN'});l.ajouteLe=Date.now();livres.push(l);if(info.couverture)await setCouv(l.id,info.couverture);touch(l);sauver();inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`;continue}
   }
   if(F_.open)F_.close();
@@ -654,7 +655,7 @@ document.addEventListener('click',async e=>{
     case 'genre':$('#q').value='';if(v==='Sans genre'){allerVue('completer');break}allerVue('tous');F.poss=P_AI;F.genre=v;afficher();break;
     case 'tousauteurs':tousAuteurs=!tousAuteurs;afficher();break;
     case 'inventaire':inventaire();break;
-    case 'invassoc':if(invChoix){const f=invChoix;invChoix=null;f({k:'assoc',id})}break;
+    case 'invassoc':case 'invassocfin':if(invChoix){const f=invChoix;invChoix=null;f({k:'assoc',id,fin:a==='invassocfin'})}break;
     case 'invnouveau':case 'invpasser':case 'invfin':if(invChoix){const f=invChoix;invChoix=null;f({k:a.slice(3)})}break;
     case 'stopenrich':stopEnrich=true;break;
     case 'champ':if(edition)fermerEdition();editer(id,{},b.dataset.f);break;
