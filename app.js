@@ -500,13 +500,15 @@ async function verifier(){
 }
 
 /* ============ Mode inventaire : scanner ses livres pour leur associer leur ISBN ============ */
-let invChoix=null;
+let invChoix=null,retourInv=null;
 const sansIsbn=()=>livres.filter(l=>!l.isbn&&l.possession!==P_VEUX);
 function attendreChoix(){return new Promise(r=>{invChoix=r})}
 function completerAvec(l,info){
   for(const k of ['auteur','editeur','langue','resume'])if(!l[k]&&info[k])l[k]=k==='langue'?(LANGUES.find(t=>norm(t)===norm(info.langue))||''):info[k];
   if(l.pages===''&&+info.pages)l.pages=+info.pages;
 }
+/* ouvre le formulaire du livre ; à l’enregistrement (ou à l’annulation) on revient à la caméra de l’inventaire */
+function ficheInv(l){return new Promise(res=>{retourInv=res;editer(l.id);const t=F_.querySelector('h2');if(t)t.insertAdjacentHTML('afterend','<p class="note">Inventaire : « Enregistrer » te ramène directement à la caméra.</p>')})}
 async function inventaire(){
   const inv={assoc:0,deja:0,ajout:0,last:'',msg:'',ok:false};
   for(;;){
@@ -522,19 +524,19 @@ async function inventaire(){
     try{info=await chercherISBN(isbn)}catch(e){reseau=false}
     const cands=info?memesTitres(info.titre,info.auteur):[];
     cands.sort((a,b)=>(!!a.isbn)-(!!b.isbn));
-    const choixLivre=l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${ouSeTrouve(l)}${l.isbn?`<small>a déjà un ISBN (${esc(l.isbn)}) : il sera remplacé</small>`:''}</button>`;
+    const choixLivre=l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${ouSeTrouve(l)}${l.isbn?`<small>a déjà un ISBN (${esc(l.isbn)}) : il sera remplacé</small>`:''}</button>${cands.length>1?`<button class="lienfiche" data-a="invassocfiche" data-id="${esc(l.id)}">✎ Enregistrer et ouvrir sa fiche</button>`:''}`;
     ouvrir(`<p class="invtitre">Inventaire · ISBN ${isbn}</p>
       ${info?`<div class="tete">${info.couverture?`<img class="grande" src="${esc(info.couverture)}" alt="">`:''}<div><h2 style="font-size:26px">${esc(info.titre)}</h2><div class="auteur">${esc(info.auteur||'')}</div><p class="note">${[info.editeur,info.pages?info.pages+' pages':''].filter(Boolean).map(esc).join(' · ')}</p></div></div>`
         :`<h2 style="font-size:26px">${reseau?'Livre introuvable en ligne':'Pas de réseau'}</h2><p class="note">${reseau?esc(diagTexte())+'<br>':''}Choisis la fiche à la main ci-dessous${reseau?'':', ou réessaie plus tard'}.</p>`}
       ${cands.length?`<h3>${cands.length>1?'Lequel est-ce ? Touche la bonne fiche pour enregistrer l’ISBN':'Est-ce bien ce livre ?'}</h3>${cands.map(choixLivre).join('')}`:info?'<p class="note">Aucune fiche de ta bibliothèque ne semble correspondre.</p>':''}
       <h3>${cands.length?'Une autre fiche ?':'Chercher la fiche'}</h3><input id="invq" placeholder="Titre ou auteur…" value=""><div id="invres"></div>
-      <div class="actions">${cands.length===1?`<button class="plein" data-a="invassoc" data-id="${esc(cands[0].id)}">✔ Enregistrer et continuer</button><button data-a="invassocfin" data-id="${esc(cands[0].id)}">Enregistrer et terminer</button><button data-a="invpasser">Ce n’est pas ce livre : passer</button>`
-        :`${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button>`:''}<button data-a="invpasser">Passer sans enregistrer</button><button data-a="invfin">Terminer</button>`}</div>`);
+      <div class="actions">${cands.length===1?`<button class="plein" data-a="invassoc" data-id="${esc(cands[0].id)}">✔ Enregistrer et continuer</button><button data-a="invassocfiche" data-id="${esc(cands[0].id)}">✎ Enregistrer et ouvrir la fiche</button><button data-a="invassocfin" data-id="${esc(cands[0].id)}">Enregistrer et terminer</button><button data-a="invpasser">Ce n’est pas ce livre : passer</button>`
+        :`${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button><button data-a="invnouveaufiche">Ajouter et ouvrir la fiche</button>`:''}<button data-a="invpasser">Passer sans enregistrer</button><button data-a="invfin">Terminer</button>`}</div>`);
     const r=await attendreChoix();
     if(r.k==='fin'){F_.close();break}
     if(r.k==='passer'){inv.msg='Livre passé.';continue}
-    if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id);l.isbn=isbn;if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=`✔ Associé : « ${esc(l.titre)} »`;if(r.fin){F_.close();break}continue}
-    if(r.k==='nouveau'){const l=normaliser({...info,isbn,possession:P_AI,via:'ISBN'});l.ajouteLe=Date.now();livres.push(l);if(info.couverture)await setCouv(l.id,info.couverture);touch(l);sauver();inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`;continue}
+    if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id);l.isbn=isbn;if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=`✔ Associé : « ${esc(l.titre)} »`;if(r.fin){F_.close();break}if(r.fiche)await ficheInv(l);continue}
+    if(r.k==='nouveau'){const l=normaliser({...info,isbn,possession:P_AI,via:'ISBN'});l.ajouteLe=Date.now();livres.push(l);if(info.couverture)await setCouv(l.id,info.couverture);touch(l);sauver();inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`;if(r.fiche)await ficheInv(l);continue}
   }
   if(F_.open)F_.close();
   afficher();
@@ -655,7 +657,8 @@ document.addEventListener('click',async e=>{
     case 'genre':$('#q').value='';if(v==='Sans genre'){allerVue('completer');break}allerVue('tous');F.poss=P_AI;F.genre=v;afficher();break;
     case 'tousauteurs':tousAuteurs=!tousAuteurs;afficher();break;
     case 'inventaire':inventaire();break;
-    case 'invassoc':case 'invassocfin':if(invChoix){const f=invChoix;invChoix=null;f({k:'assoc',id,fin:a==='invassocfin'})}break;
+    case 'invassoc':case 'invassocfin':case 'invassocfiche':if(invChoix){const f=invChoix;invChoix=null;f({k:'assoc',id,fin:a==='invassocfin',fiche:a==='invassocfiche'})}break;
+    case 'invnouveaufiche':if(invChoix){const f=invChoix;invChoix=null;f({k:'nouveau',fiche:true})}break;
     case 'invnouveau':case 'invpasser':case 'invfin':if(invChoix){const f=invChoix;invChoix=null;f({k:a.slice(3)})}break;
     case 'stopenrich':stopEnrich=true;break;
     case 'champ':if(edition)fermerEdition();editer(id,{},b.dataset.f);break;
@@ -903,11 +906,11 @@ document.addEventListener('submit',e=>{
   const dejaOk=st==='Lu'?fLectures>0:st==='En cours'?fEncours>0:true;
   if((st==='Lu'||st==='En cours')&&!fLuPar.size&&!dejaOk){$('#msglecteur').textContent='Indique qui '+(st==='Lu'?'a lu':'lit')+' ce livre : choisis un prénom (ou « Autre personne ») avant d’enregistrer.';focusChamp('luPar');return}
   const r=enregistrer(e.target);if(!r)return;
-  const fin=async()=>{if(couvForm===null)await delCouv(r.l.id);else if(typeof couvForm==='string')await setCouv(r.l.id,couvForm);sauver();afficher();voir(r.l.id)};fin();
+  const fin=async()=>{if(couvForm===null)await delCouv(r.l.id);else if(typeof couvForm==='string')await setCouv(r.l.id,couvForm);sauver();afficher();if(retourInv){const f=retourInv;retourInv=null;F_.close();f();return}voir(r.l.id)};fin();
 });
 for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!==d)return;if(d===F_&&($('#form')||$('#formS')||$('#formR'))&&formModifie&&!confirm('Fermer sans enregistrer les modifications ?'))return;d.close()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form,#formS,#formR'))formModifie=true},true);
-F_.addEventListener('close',()=>{F_.classList.remove('sombre');edRepl=null;if(edition)fermerEdition();if(invChoix){const f=invChoix;invChoix=null;f({k:'fin'})}afficher()});
+F_.addEventListener('close',()=>{F_.classList.remove('sombre');edRepl=null;if(edition)fermerEdition();if(invChoix){const f=invChoix;invChoix=null;f({k:'fin'})}if(retourInv){const f=retourInv;retourInv=null;f()}afficher()});
 $('#ajouter').onclick=()=>{if(vue==='journal'){if(jmode==='roles')editerRole();else editerSortie()}else editer()};
 $('#scanbtn').onclick=verifier;
 $('#sync').onclick=()=>{if(!enLigne())alert('Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else if(etatSync==='erreur'){alert('La base en ligne a refusé la demande.\n\nDétail technique : '+erreurSync+'\n\nEnvoie ce message à Claude.');synchroniser()}else synchroniser()};

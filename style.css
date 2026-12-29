@@ -287,3 +287,5 @@ small.diag{display:block;font-size:13px;color:var(--gris);margin:4px 0}
 .entr button.plein{background:var(--or);color:var(--vert3);border-color:var(--or)}
 .entr button.ok{background:#1e5a3a;color:#fff;border-color:#1e5a3a}.entr button.ko{background:transparent;color:#ffc4c4;border-color:#ffc4c488}
 .entr.fin{text-align:center;padding-top:40px}.entr.fin h2{color:var(--orclair)}.entr.fin .note{color:#d9cfb4}.entr.fin .actions{justify-content:center}
+
+.lienfiche{display:block;margin:-4px 0 10px auto;font-size:13px;padding:4px 10px;background:none;border:none;color:#12392f;text-decoration:underline}

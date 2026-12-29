@@ -1,7 +1,7 @@
 'use strict';
 /* ============ Constantes ============ */
 const CLE='bibliotheque.v2', ANC='bibliotheque.v1';
-const GENRES=['Roman','Classique','Policier / Thriller','Science-fiction / Fantasy','Poésie','Théâtre','Essai','Histoire','Biographie / Mémoires','Philosophie','Psychologie','Sociologie & Anthropologie','Jeunesse','BD / Manga','Géopolitique / Relations internationales','Religion','Sciences','Économie','Droit','Politique / Société','Écologie / Agriculture'];
+const GENRES=['Roman','Classique','Policier / Thriller','Science-fiction / Fantasy','Poésie','Théâtre','Essai','Histoire','Philosophie','Psychologie','Sociologie & Anthropologie','Éducation','Jeunesse','BD / Manga','Géopolitique / Relations internationales','Religion','Sciences','Économie','Droit','Politique / Société','Écologie / Agriculture'];
 const P_AI='Je l’ai',P_VEUX='Je le veux',P_EMP='Emprunté',POSS=[P_AI,P_VEUX,P_EMP];
 const STATUTS=['À lire','En cours','Lu','Abandonné'],LANGUES=['Français','Anglais','Autre'],FORMATS=['Broché','Poche','Relié','Numérique','Audio'],ETAGERES=['Salon','Chambre','Bureau','Cave','Cartons'];
 const COULEURS=['#7b2d26','#1f4e5f','#2f5233','#5a3d6b','#8a5a22','#24395c','#6e2446','#3f3a36'];
@@ -53,7 +53,7 @@ function charger(){
   }
   try{const m=JSON.parse(lire(CLE+'.meta','{}'))||{};meta={...meta,...m};(m.sale||[]).forEach(i=>sale.add(i));(m.saleC||[]).forEach(i=>saleC.add(i))}catch(e){}
   livres=livres.map(l=>migrerLecture({...modele(),...l}));
-  for(const l of livres)if(nettoyerNotes(l))touch(l);
+  for(const l of livres)if(nettoyer(l))touch(l);
   try{const j=JSON.parse(lire(CLE+'.journal','[]'));journal=Array.isArray(j)?j.map(normaliserJ).filter(Boolean):[]}catch(e){journal=[]}
   (meta.saleJ||[]).forEach(i=>saleJ.add(i));if(!meta.supJ)meta.supJ={};
 }
@@ -91,7 +91,7 @@ function normaliser(x,{garderId=false,via='Import'}={}){
   const b=modele(),s=k=>String(x[k]??'').trim();
   b.id=garderId&&x.id?String(x.id):(x.id&&/^[\w-]{6,}$/.test(String(x.id))?String(x.id):uid());
   b.titre=s('titre');b.auteur=s('auteur');
-  b.genre=(Array.isArray(x.genre)?x.genre:s('genre').split(',')).map(g=>String(g).trim()).filter(Boolean).join(', ');
+  b.genre=(Array.isArray(x.genre)?x.genre:s('genre').split(',')).map(g=>String(g).trim()).filter(Boolean).filter(g=>!GENRES_RETIRES.includes(g)).join(', ');
   b.coeur=x.coeur===true||/^(true|oui|yes|1|x)$/i.test(s('coeur'));
   b.note=nombre(x.note);b.parution=nombre(x.parution);b.tome=nombre(x.tome);b.pages=nombre(x.pages);
   const np=norm(x.possession),envie=norm(x.statut)==='envie';
@@ -137,6 +137,10 @@ const toutesLectures=()=>livres.flatMap(l=>l.lectures.map(r=>({l,qui:r.qui,date:
 const anneeL=r=>/^\d{4}/.test(r.date||'')?+r.date.slice(0,4):null;
 const moisL=r=>/^\d{4}-\d{2}/.test(r.date||'')?+r.date.slice(5,7):null;
 /* Ancienne version : l'année de parution avait parfois été rangée dans « Mes notes ». On la remet à sa place. */
+/* genres retirés de la liste : on les enlève aussi des fiches */
+const GENRES_RETIRES=['Biographie / Mémoires'];
+function nettoyerGenres(l){const g=genresDe(l),k=g.filter(x=>!GENRES_RETIRES.includes(x));if(k.length===g.length)return false;l.genre=k.join(', ');return true}
+const nettoyer=l=>{const a=nettoyerNotes(l),b=nettoyerGenres(l);return a||b};
 function nettoyerNotes(l){
   if(!l.notes)return false;
   let annee='';
@@ -221,7 +225,7 @@ async function synchroniser(){
       cur=dern===cur?dern+1:dern;
     }
     meta.cursL=Math.max(meta.cursL,cur);
-    for(const l of livres)if(nettoyerNotes(l)){touch(l);changed=true}
+    for(const l of livres)if(nettoyer(l)){touch(l);changed=true}
     for(;;){
       const rows=await rest(`couvertures?select=id,data,updated_at&updated_at=gt.${meta.cursC}&order=updated_at.asc&limit=100`);
       if(!rows||!rows.length)break;
