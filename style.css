@@ -142,6 +142,7 @@ label{display:block;font-family:var(--titre);font-size:15px;font-weight:700;lett
 .rangee{display:flex;gap:8px}
 .rangee button{flex:none}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.deux>div{display:flex;flex-direction:column}.deux>div>label{flex:1;display:flex;align-items:flex-end}
 .puces{display:flex;flex-wrap:wrap;gap:6px}
 .puces button{font-size:15px;padding:2px 12px;border-radius:20px}
 .puces button.on{background:var(--vert);color:var(--orclair);border-color:var(--vert)}

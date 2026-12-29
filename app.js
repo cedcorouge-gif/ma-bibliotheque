@@ -380,7 +380,7 @@ function editer(id,pre={},focus=''){
   <label>Genre (plusieurs choix)</label><div class="puces" id="pGenre">${genresUtilises().map(g=>`<button type="button" data-a="puce" data-w="genre" data-v="${esc(g)}" class="${fGenres.has(g)?'on':''}">${esc(g)}</button>`).join('')}</div>
   <label class="ck"><input type="checkbox" name="coeur" ${l.coeur?'checked':''}> ♥ Coup de cœur</label>
   <div class="deux"><div><label>Note (1 à 10)</label><input name="note" type="number" min="1" max="10" step="0.1" inputmode="decimal" value="${esc(l.note)}"></div>
-  <div><label>Première parution (année de l’œuvre)</label><input name="parution" type="number" inputmode="numeric" value="${esc(l.parution)}"></div></div>
+  <div><label>Première parution</label><input name="parution" type="number" inputmode="numeric" placeholder="année de l’œuvre" value="${esc(l.parution)}"></div></div>
   <div class="deux"><div><label>Possession</label><select name="possession">${POSS.map(p=>`<option ${p===l.possession?'selected':''}>${p}</option>`).join('')}</select></div>
   <div><label>Statut de lecture</label><select name="statut"><option value="">—</option>${STATUTS.map(s=>`<option ${s===l.statut?'selected':''}>${s}</option>`).join('')}</select></div></div>
   <div id="blocLu" class="blocLu" ${l.statut==='Lu'||l.statut==='En cours'?'':'hidden'}>
@@ -531,11 +531,13 @@ async function inventaire(){
       ${cands.length?`<h3>${cands.length>1?'Lequel est-ce ? Touche la bonne fiche pour enregistrer l’ISBN':'Est-ce bien ce livre ?'}</h3>${cands.map(choixLivre).join('')}`:info?'<p class="note">Aucune fiche de ta bibliothèque ne semble correspondre.</p>':''}
       <h3>${cands.length?'Une autre fiche ?':'Chercher la fiche'}</h3><input id="invq" placeholder="Titre ou auteur…" value=""><div id="invres"></div>
       <div class="actions">${cands.length===1?`<button class="plein" data-a="invassoc" data-id="${esc(cands[0].id)}">✔ Enregistrer et continuer</button><button data-a="invassocfiche" data-id="${esc(cands[0].id)}">✎ Enregistrer et ouvrir la fiche</button><button data-a="invassocfin" data-id="${esc(cands[0].id)}">Enregistrer et terminer</button><button data-a="invpasser">Ce n’est pas ce livre : passer</button>`
-        :`${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button><button data-a="invnouveaufiche">Ajouter et ouvrir la fiche</button>`:''}<button data-a="invpasser">Passer sans enregistrer</button><button data-a="invfin">Terminer</button>`}</div>`);
+        :`${info?`<button data-a="invnouveau">Nouveau livre : l’ajouter</button><button data-a="invnouveaufiche">Ajouter et ouvrir la fiche</button>`:`<button data-a="invcreer">Je ne l’ai pas encore : créer sa fiche</button>`}<button data-a="invpasser">Passer sans enregistrer</button><button data-a="invfin">Terminer</button>`}</div>`);
     const r=await attendreChoix();
     if(r.k==='fin'){F_.close();break}
     if(r.k==='passer'){inv.msg='Livre passé.';continue}
     if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id);l.isbn=isbn;if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=`✔ Associé : « ${esc(l.titre)} »`;if(r.fin){F_.close();break}if(r.fiche)await ficheInv(l);continue}
+    if(r.k==='creer'){await new Promise(res=>{retourInv=res;editer(null,{titre:'',isbn,possession:P_AI,via:'ISBN'});const t=F_.querySelector('h2');if(t)t.insertAdjacentHTML('afterend','<p class="note">Livre introuvable en ligne : remplis au moins le titre. « Enregistrer » te ramène directement à la caméra.</p>')});
+      const l=livres.find(x=>x.isbn===isbn);if(l){inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`}else inv.msg='Création annulée.';continue}
     if(r.k==='nouveau'){const l=normaliser({...info,isbn,possession:P_AI,via:'ISBN'});l.ajouteLe=Date.now();livres.push(l);if(info.couverture)await setCouv(l.id,info.couverture);touch(l);sauver();inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`;if(r.fiche)await ficheInv(l);continue}
   }
   if(F_.open)F_.close();
@@ -658,6 +660,7 @@ document.addEventListener('click',async e=>{
     case 'tousauteurs':tousAuteurs=!tousAuteurs;afficher();break;
     case 'inventaire':inventaire();break;
     case 'invassoc':case 'invassocfin':case 'invassocfiche':if(invChoix){const f=invChoix;invChoix=null;f({k:'assoc',id,fin:a==='invassocfin',fiche:a==='invassocfiche'})}break;
+    case 'invcreer':if(invChoix){const f=invChoix;invChoix=null;f({k:'creer'})}break;
     case 'invnouveaufiche':if(invChoix){const f=invChoix;invChoix=null;f({k:'nouveau',fiche:true})}break;
     case 'invnouveau':case 'invpasser':case 'invfin':if(invChoix){const f=invChoix;invChoix=null;f({k:a.slice(3)})}break;
     case 'stopenrich':stopEnrich=true;break;
@@ -680,10 +683,10 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{
   if(e.target.id==='invq'){const mots=norm(e.target.value).split(' ').filter(Boolean),t=index().texte;
     const res=mots.length?livres.filter(l=>mots.every(m=>norm(l.titre+' '+l.auteur).includes(m))).sort((a,b)=>(!!a.isbn)-(!!b.isbn)||parTitre(a,b)).slice(0,6):[];
-    $('#invres').innerHTML=res.map(l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${l.isbn?'<small>a déjà un ISBN : il sera remplacé</small>':''}</button>`).join('')||(mots.length?'<p class="note">Aucune fiche trouvée.</p>':'')}
+    $('#invres').innerHTML=res.map(l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${l.isbn?'<small>a déjà un ISBN : il sera remplacé</small>':''}</button><button class="lienfiche" data-a="invassocfiche" data-id="${esc(l.id)}">✎ Enregistrer et ouvrir sa fiche</button>`).join('')||(mots.length?'<p class="note">Aucune fiche trouvée.</p>':'')}
   if(e.target.classList&&e.target.classList.contains('edtexte'))sauverTexte();
   if(e.target.id==='edQui'||e.target.id==='edAutre'){}
-  if(e.target.id==='q'){if(vue==='accueil'&&e.target.value.trim())vue='recherche';else if(vue==='recherche'&&!e.target.value.trim())vue='accueil';lim={};afficher()}
+  if(e.target.id==='q'){if(vue==='accueil'&&e.target.value.trim())vue='recherche';else if(vue==='recherche'&&!e.target.value.trim())vue='accueil';lim={};afficher();scrollTo(0,0)}
   if(e.target.name==='titre'&&e.target.form&&e.target.form.id==='form'){const f=e.target.form,d=memesTitres(e.target.value,f&&f.elements.auteur?f.elements.auteur.value:'').filter(l=>l.id!==fId)[0];$('#doublon').textContent=d?`Tu as déjà « ${d.titre} »${d.auteur?' de '+d.auteur:''}.`:''}
   if(e.target.id==='dAuteur'){dash.auteur=e.target.value;clearTimeout(window._ta);window._ta=setTimeout(()=>{const p=e.target.selectionStart;afficher();const n=$('#dAuteur');if(n){n.focus();n.setSelectionRange(p,p)}},350)}
   if(e.target.id==='ajDans'||e.target.id==='ajCont'){const id=optLivres.get(e.target.value);if(id){const arr=e.target.id==='ajDans'?fDans:fContient;if(!arr.includes(id))arr.push(id);e.target.value='';chipsLiens()}}

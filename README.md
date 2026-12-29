@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36959780/README.md)
 # ❦ Notre cabinet de lecture
 
 Application web pour gérer une bibliothèque personnelle partagée à deux lecteurs, sur téléphone et sur ordinateur. Elle s'installe sur l'écran d'accueil comme une vraie application (nom court : **Ex-libris**) et fonctionne aussi sans réseau.
