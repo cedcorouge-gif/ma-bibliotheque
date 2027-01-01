@@ -1,7 +1,8 @@
+/* version biblio-v13 */
 'use strict';
 /* ============ Constantes ============ */
 const CLE='bibliotheque.v2', ANC='bibliotheque.v1';
-const GENRES=['Roman','Classique','Policier / Thriller','Science-fiction / Fantasy','Poésie','Théâtre','Essai','Histoire','Philosophie','Psychologie','Sociologie & Anthropologie','Éducation','Cuisine','Jeunesse','BD / Manga','Géopolitique / Relations internationales','Religion','Sciences','Économie','Droit','Politique / Société','Écologie / Agriculture'];
+const GENRES=['Roman','Classique','Policier & Thriller','Science-fiction & Fantasy','Poésie','Théâtre','Essai','Histoire','Philosophie','Psychologie','Sociologie & Anthropologie','Éducation','Cuisine','Jeunesse','BD & Manga','Géopolitique & Relations internationales','Religion','Sciences','Économie','Droit','Politique & Société','Écologie & Agriculture'];
 const P_AI='Je l’ai',P_VEUX='Je le veux',P_EMP='Emprunté',POSS=[P_AI,P_VEUX,P_EMP];
 const STATUTS=['À lire','En cours','Lu','Abandonné'],LANGUES=['Français','Anglais','Autre'],FORMATS=['Broché','Poche','Relié','Numérique','Audio'],ETAGERES=['Salon','Chambre','Bureau','Cave','Cartons'];
 const COULEURS=['#7b2d26','#1f4e5f','#2f5233','#5a3d6b','#8a5a22','#24395c','#6e2446','#3f3a36'];
@@ -19,6 +20,8 @@ const cle=l=>norm(l.titre)+'|'+norm(l.auteur);
 const hasard=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fr=(a,b)=>String(a||'').localeCompare(String(b||''),'fr');
+/* les genres s’écrivent avec « & » (anciennement « / ») */
+const genreNet=g=>String(g).trim().replace(/\s*\/\s*/g,' & ');
 const genresDe=l=>String(l.genre||'').split(',').map(x=>x.trim()).filter(Boolean);
 const nomAuteur=a=>{const p=String(a||'').split(/,| et /)[0].replace(/\(.*?\)/g,'').trim().split(/\s+/);return p[p.length-1]||'\uffff'};
 const parAuteur=(a,b)=>fr(nomAuteur(a.auteur),nomAuteur(b.auteur))||fr(a.auteur,b.auteur)||fr(a.titre,b.titre);
@@ -58,7 +61,8 @@ function charger(){
   (meta.saleJ||[]).forEach(i=>saleJ.add(i));if(!meta.supJ)meta.supJ={};
 }
 /* ---- modèle du journal ---- */
-const TYPES_SORTIE=['Théâtre','Cinéma','Musée','Concert · Opéra · Danse','Comédie musicale','Autre'];
+const T_CONCERT='Concert · Opéra · Danse'; /* identifiant enregistré ; à l’écran : « Concert » + précision */
+const TYPES_SORTIE=['Théâtre','Cinéma','Musée',T_CONCERT,'Autre'],GENRES_CONCERT=['Concert','Opéra','Danse','Comédie musicale'];
 /* cartes de mémoire (Réminiscences) : question / réponse, écrites à la main ou importées (Claude) */
 function normCartes(a){return (Array.isArray(a)?a:[]).filter(c=>c&&String(c.q||'').trim()&&String(c.r||'').trim()).map(c=>({id:String(c.id||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),q:String(c.q).trim(),r:String(c.r).trim(),src:c.src==='claude'?'claude':'moi'}))}
 function normaliserJ(x){
@@ -66,12 +70,14 @@ function normaliserJ(x){
   const s=v=>String(v??'').trim();
   const id=s(x.id)||'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   if(x.kind==='memoire'){const b={};if(x.boites&&typeof x.boites==='object')for(const[k,v]of Object.entries(x.boites))if(v&&typeof v==='object')b[k]={b:Math.max(0,Math.min(6,+v.b||0)),n:+v.n||0,ok:+v.ok||0,ko:+v.ko||0};
-    return {id,kind:'memoire',qui:s(x.qui),boites:b,themes:x.themes&&typeof x.themes==='object'?x.themes:{},jours:(Array.isArray(x.jours)?x.jours:[]).map(String).slice(-400),maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()}}
+    return {id,kind:'memoire',qui:s(x.qui),boites:b,themes:x.themes&&typeof x.themes==='object'?{...x.themes,...(Array.isArray(x.themes.genres)?{genres:x.themes.genres.map(genreNet)}:{})}:{},jours:(Array.isArray(x.jours)?x.jours:[]).map(String).slice(-400),maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()}}
   if(x.kind==='role')return {id,kind:'role',titre:s(x.titre),auteur:s(x.auteur),personnage:s(x.personnage),scene:s(x.scene),sortieId:s(x.sortieId),livreId:s(x.livreId),
     repliques:(Array.isArray(x.repliques)?x.repliques:[]).map(r=>({signalQui:s(r.signalQui),signal:s(r.signal),texte:s(r.texte),su:+r.su||0,rate:+r.rate||0,dernier:r.dernier==='su'||r.dernier==='rate'?r.dernier:''})).filter(r=>r.texte),
     maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()};
   const n=x.note===''||x.note==null||isNaN(parseFloat(String(x.note).replace(',','.')))?'':Math.min(10,Math.max(0,Math.round(parseFloat(String(x.note).replace(',','.'))*10)/10));
-  return {id,kind:'sortie',type:TYPES_SORTIE.includes(x.type)?x.type:(x.type==='Exposition'?'Musée':'Autre'),statut:x.statut==='À voir'?'À voir':'Vu',
+  const type=TYPES_SORTIE.includes(x.type)?x.type:x.type==='Exposition'?'Musée':GENRES_CONCERT.includes(x.type)?T_CONCERT:'Autre';
+  const genreS=type!==T_CONCERT?'':GENRES_CONCERT.includes(x.genreS)?x.genreS:GENRES_CONCERT.includes(x.type)?x.type:'';
+  return {id,kind:'sortie',type,genreS,statut:x.statut==='À voir'?'À voir':'Vu',
     titre:s(x.titre),auteur:s(x.auteur),mise:s(x.mise),distribution:s(x.distribution),lieu:s(x.lieu),date:parseDate(x.date),dateFin:parseDate(x.dateFin),
     avec:(Array.isArray(x.avec)?x.avec:s(x.avec).split(',')).map(v=>String(v).trim()).filter(Boolean),note:n,coeur:!!x.coeur,avis:s(x.avis),phrases:s(x.phrases),
     livreId:s(x.livreId),cartes:normCartes(x.cartes),maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()};
@@ -96,7 +102,7 @@ function normaliser(x,{garderId=false,via='Import'}={}){
   const b=modele(),s=k=>String(x[k]??'').trim();
   b.id=garderId&&x.id?String(x.id):(x.id&&/^[\w-]{6,}$/.test(String(x.id))?String(x.id):uid());
   b.titre=s('titre');b.auteur=s('auteur');
-  b.genre=(Array.isArray(x.genre)?x.genre:s('genre').split(',')).map(g=>String(g).trim()).filter(Boolean).filter(g=>!GENRES_RETIRES.includes(g)).join(', ');
+  b.genre=(Array.isArray(x.genre)?x.genre:s('genre').split(',')).map(genreNet).filter(Boolean).filter(g=>!GENRES_RETIRES.includes(g)).join(', ');
   b.coeur=x.coeur===true||/^(true|oui|yes|1|x)$/i.test(s('coeur'));
   b.note=nombre(x.note);b.parution=nombre(x.parution);b.tome=nombre(x.tome);b.pages=nombre(x.pages);
   const np=norm(x.possession),envie=norm(x.statut)==='envie';
@@ -144,8 +150,8 @@ const anneeL=r=>/^\d{4}/.test(r.date||'')?+r.date.slice(0,4):null;
 const moisL=r=>/^\d{4}-\d{2}/.test(r.date||'')?+r.date.slice(5,7):null;
 /* Ancienne version : l'année de parution avait parfois été rangée dans « Mes notes ». On la remet à sa place. */
 /* genres retirés de la liste : on les enlève aussi des fiches */
-const GENRES_RETIRES=['Biographie / Mémoires'];
-function nettoyerGenres(l){const g=genresDe(l),k=g.filter(x=>!GENRES_RETIRES.includes(x));if(k.length===g.length)return false;l.genre=k.join(', ');return true}
+const GENRES_RETIRES=['Biographie / Mémoires','Biographie & Mémoires'];
+function nettoyerGenres(l){const g=genresDe(l),k=[...new Set(g.map(genreNet))].filter(x=>!GENRES_RETIRES.includes(x));if(k.join('|')===g.join('|'))return false;l.genre=k.join(', ');return true}
 const nettoyer=l=>{const a=nettoyerNotes(l),b=nettoyerGenres(l);return a||b};
 function nettoyerNotes(l){
   if(!l.notes)return false;

@@ -1,3 +1,4 @@
+/* version biblio-v13 */
 /* =====================================================================
    Réminiscences : se tester sur les livres lus et les sorties vues.
    - chaque lecteur (Mélanie, Cédric…) a ses thèmes et sa progression ;
@@ -9,7 +10,7 @@
    synchronisée entre les appareils comme le reste.
    ===================================================================== */
 const MEM_INTERVALLES=[0,2,5,10,21,45,90];            /* jours avant de revoir, selon la boîte */
-const MEM_SORTIES=[['theatre','Théâtre',['Théâtre']],['cinema','Cinéma',['Cinéma']],['concert','Concert & Comédie musicale',['Concert · Opéra · Danse','Comédie musicale']],['musee','Musées',['Musée']],['autre','Autres sorties',['Autre']]];
+const MEM_SORTIES=[['theatre','Théâtre',['Théâtre']],['cinema','Cinéma',['Cinéma']],['concert','Concert, opéra, danse, comédie musicale',[T_CONCERT]],['musee','Musée',['Musée']],['autre','Autres sorties',['Autre']]];
 const MEM_QUESTIONS=[['auteur','Auteurs'],['epoque','Époque (siècle, décennie)'],['citation','Citations'],['scene','Mise en scène et lieux'],['cartes','Nos cartes (écrites ou préparées par Claude)']];
 const MEM_DEFAUT={portee:'moi',livres:true,genres:[],theatre:true,cinema:true,concert:true,musee:false,autre:false,auteur:true,epoque:true,citation:true,scene:true,cartes:true,nouvelles:10};
 let memQui=null,memSess=null,memColler=null;
@@ -58,9 +59,9 @@ function memCartes(qui,t){
     if(t.cartes)for(const k of l.cartes)out.push({id:'p:'+k.id,src,q:k.q,r:k.r,libre:true,claude:k.src==='claude'});
   }
   for(const o of so){
-    const src={kind:'sortie',id:o.id,titre:o.titre,lib:o.type},meme=sorties().filter(x=>x.type===o.type);
-    const quoi={'Théâtre':'la pièce','Cinéma':'le film','Comédie musicale':'la comédie musicale','Musée':'l’exposition'}[o.type]||'le spectacle';
-    if(t.auteur&&o.auteur){const q={'Cinéma':`Qui a réalisé « ${o.titre} » ?`,'Musée':`Quel artiste était exposé dans « ${o.titre} » ?`,'Concert · Opéra · Danse':`Qui était à l’affiche de « ${o.titre} » ?`}[o.type]||`Qui a écrit ${quoi} « ${o.titre} » ?`;
+    const src={kind:'sortie',id:o.id,titre:o.titre,lib:libSortie(o)},meme=sorties().filter(x=>x.type===o.type);
+    const quoi={'Théâtre':'la pièce','Cinéma':'le film','Comédie musicale':'la comédie musicale','Opéra':'l’opéra','Concert':'le concert','Musée':'l’exposition'}[o.genreS||o.type]||'le spectacle';
+    if(t.auteur&&o.auteur){const q={'Cinéma':`Qui a réalisé « ${o.titre} » ?`,'Musée':`Quel artiste était exposé dans « ${o.titre} » ?`,'Concert':`Qui était à l’affiche de « ${o.titre} » ?`,'Opéra':`Qui a composé « ${o.titre} » ?`,'Danse':`Qui a chorégraphié « ${o.titre} » ?`}[o.genreS||o.type]||(o.type===T_CONCERT&&!o.genreS?`Qui est l’auteur, le compositeur ou l’artiste de « ${o.titre} » ?`:'')||`Qui a écrit ${quoi} « ${o.titre} » ?`;
       const c=memQcm('a:saut:'+o.id,src,q,o.auteur,meme.map(x=>x.auteur).concat(o.type==='Théâtre'?livres.filter(l=>genresDe(l).includes('Théâtre')).map(l=>l.auteur):[]));if(c)out.push(c)}
     if(t.scene&&o.mise){const c=memQcm('a:mise:'+o.id,src,`Qui signait la mise en scène de « ${o.titre} » ?`,o.mise,meme.map(x=>x.mise));out.push(c||{id:'a:mise:'+o.id,src,q:`Qui signait la mise en scène de « ${o.titre} » ?`,r:o.mise,libre:true})}
     if(t.scene&&o.lieu){const c=memQcm('a:lieu:'+o.id,src,`Où as-tu vu ${quoi} « ${o.titre} »${o.date?' ('+dateFr(o.date)+')':''} ?`,o.lieu,sorties().map(x=>x.lieu));if(c)out.push(c)}
@@ -98,18 +99,18 @@ function vMemoire(){
    <label class="coche"><input type="radio" name="memportee" data-mem="portee" value="moi"${t.portee==='moi'?' checked':''}> Seulement ce que ${esc(qui)} a lu ou vu</label>
    <label class="coche"><input type="radio" name="memportee" data-mem="portee" value="tout"${t.portee==='tout'?' checked':''}> Toute la bibliothèque et tout le journal</label>
    <h4>Livres</h4>${coche('livres','Les livres',t.livres)}
-   <div class="memgenres"${t.livres?'':' hidden'}><p class="note petit">Genres (aucun coché = tous) :</p>${genresL.map(g=>`<label class="coche mini"><input type="checkbox" data-mem="genre" value="${esc(g)}"${t.genres.includes(g)?' checked':''}> ${esc(g)}</label>`).join('')}</div>
-   <h4>Sorties</h4>${MEM_SORTIES.map(([k,lib])=>coche(k,lib,t[k])).join('')}
-   <h4>Types de questions</h4>${MEM_QUESTIONS.map(([k,lib])=>coche(k,lib,t[k])).join('')}
+   <div class="memgenres"${t.livres?'':' hidden'}><p class="note petit">Genres (aucun coché = tous) :</p><div class="coches">${genresL.map(g=>`<label class="coche mini"><input type="checkbox" data-mem="genre" value="${esc(g)}"${t.genres.includes(g)?' checked':''}> ${esc(g)}</label>`).join('')}</div></div>
+   <h4>Sorties</h4><div class="coches">${MEM_SORTIES.map(([k,lib])=>coche(k,lib,t[k])).join('')}</div>
+   <h4>Types de questions</h4><div class="coches">${MEM_QUESTIONS.map(([k,lib])=>coche(k,lib,t[k])).join('')}</div>
    <h4>Nouvelles cartes par séance</h4><select data-mem="nouvelles">${[5,10,15,20,30].map(x=>`<option${x===t.nouvelles?' selected':''}>${x}</option>`).join('')}</select>
   </details>
   <details class="carton"><summary>Ajouter des cartes</summary>
-   <p>Les questions sur les auteurs, les époques, les citations et les mises en scène se fabriquent toutes seules à partir des fiches. Pour aller plus loin (intrigue, personnages, thèmes) :</p>
-   <ul><li><b>À la main</b> : ouvre la fiche d’un livre ou d’une sortie, rubrique « Cartes de mémoire ».</li>
+   <p class="texteaide">Les questions sur les auteurs, les époques, les citations et les mises en scène se fabriquent toutes seules à partir des fiches. Pour aller plus loin (intrigue, personnages, thèmes) :</p>
+   <ul class="aide"><li><b>À la main</b> : ouvre la fiche d’un livre ou d’une sortie, rubrique « Cartes de mémoire ».</li>
    <li><b>Avec Claude</b> : sur cette même fiche, « Préparer des cartes avec Claude » copie une consigne ; colle-la dans Claude, puis colle sa réponse dans la fiche.</li>
    <li><b>Plusieurs œuvres d’un coup</b> : colle ici une réponse de Claude au format <code>{"cartes":[{"titre":"…","q":"…","r":"…"}]}</code> ; chaque carte va sur le livre ou la sortie du même titre.</li></ul>
    <textarea id="memimport" rows="4" placeholder='{"cartes":[{"titre":"Les Justes","q":"…","r":"…"}]}'></textarea>
-   <div class="boutons"><button data-a="memimport">Importer ces cartes</button><button data-a="memconsigne">Copier une consigne pour plusieurs œuvres</button></div>
+   <div class="boutons"><button class="plein" data-a="memimport">Importer ces cartes</button><button data-a="memconsigne">Copier une consigne pour plusieurs œuvres</button></div>
   </details>`;
 }
 
@@ -161,15 +162,16 @@ function memObjet(kind,id){return kind==='sortie'?journal.find(o=>o.id===id):liv
 function memToucher(kind,o){if(kind==='sortie')touchJ(o);else touch(o);sauver()}
 function memRevoir(kind,id){if(kind==='sortie')voirSortie(id);else voir(id)}
 function blocCartes(o,kind){
+  if(!Array.isArray(o.cartes))o.cartes=[];
   const k=kind||'livre';
   return `<h3>Cartes de mémoire${o.cartes.length?` <small>(${o.cartes.length})</small>`:''}</h3>
-  ${o.cartes.map(c=>`<div class="carte"><b>${esc(c.q)}</b><span>${esc(c.r)}</span>${c.src==='claude'?'<small>Claude</small>':''}<button class="x" data-a="memsupcarte" data-k="${k}" data-id="${esc(o.id)}" data-v="${esc(c.id)}" aria-label="Supprimer la carte">✕</button></div>`).join('')}
+  ${o.cartes.map(c=>`<div class="memcarte"><b>${esc(c.q)}</b><span>${esc(c.r)}</span>${c.src==='claude'?'<small>Claude</small>':''}<button class="x" data-a="memsupcarte" data-k="${k}" data-id="${esc(o.id)}" data-v="${esc(c.id)}" aria-label="Supprimer la carte">✕</button></div>`).join('')}
   <div class="ajcarte"><input id="memq" placeholder="Question (ex. Qui est Roxane ?)"><textarea id="memr" rows="2" placeholder="Réponse"></textarea><button data-a="memajcarte" data-k="${k}" data-id="${esc(o.id)}">＋ Ajouter la carte</button></div>
-  <div class="boutons"><button data-a="memclaude" data-k="${k}" data-id="${esc(o.id)}">Préparer des cartes avec Claude</button><button data-a="memcoller" data-k="${k}" data-id="${esc(o.id)}">Coller la réponse de Claude</button></div>
+  <h4 class="sousbloc">Avec l’aide de Claude</h4><div class="boutons"><button data-a="memclaude" data-k="${k}" data-id="${esc(o.id)}">Préparer des cartes avec Claude</button><button data-a="memcoller" data-k="${k}" data-id="${esc(o.id)}">Coller la réponse de Claude</button></div>
   ${memColler===o.id?`<textarea id="memcolle" rows="5" placeholder="Colle ici la réponse de Claude"></textarea><div class="boutons"><button class="plein" data-a="memcolleok" data-k="${k}" data-id="${esc(o.id)}">Ajouter ces cartes</button></div>`:''}`;
 }
 function memConsigne(o,kind){
-  const quoi=kind==='sortie'?`${o.type.toLowerCase()} « ${o.titre} »${o.auteur?' de '+o.auteur:''}${o.mise?', mise en scène '+o.mise:''}${o.date?', vu le '+dateFr(o.date):''}`:`le livre « ${o.titre} »${o.auteur?' de '+o.auteur:''}${o.parution?' ('+o.parution+')':''}`;
+  const quoi=kind==='sortie'?`${(o.genreS||(o.type===T_CONCERT?'le spectacle':o.type)).toLowerCase()} « ${o.titre} »${o.auteur?' de '+o.auteur:''}${o.mise?', mise en scène '+o.mise:''}${o.date?', vu le '+dateFr(o.date):''}`:`le livre « ${o.titre} »${o.auteur?' de '+o.auteur:''}${o.parution?' ('+o.parution+')':''}`;
   const moi=kind==='sortie'?[o.avis&&'Mon avis : '+o.avis,o.phrases&&'Phrases marquantes : '+o.phrases]:[o.resume&&'Mon résumé : '+o.resume,o.notes&&'Mes notes : '+o.notes];
   return `Prépare 8 cartes de révision pour m’aider à me souvenir de ${quoi}.
 ${moi.filter(Boolean).join('\n')}

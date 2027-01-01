@@ -15,7 +15,8 @@ Application web pour gérer une bibliothèque personnelle partagée à deux lect
 - **Plusieurs livres en un** (coffret, recueil, intégrale) et **plusieurs ISBN** par fiche (deux exemplaires de deux éditions).
 - **Lectures** : qui lit quoi, À lire / En cours / Lu, plusieurs lectures possibles d'un même livre (relecture, autre lecteur).
 - **Accueil** : statistiques par genre, par mois, par lecteur, par auteur, et le bilan de l'année.
-- **Journal culturel** : sorties (théâtre, cinéma, musée, concert, opéra, danse…), vues ou à voir, avec avis, et **répliques à apprendre** avec un mode d'entraînement.
+- **Livres** : affichage en tableau ou par genre, avec les mêmes filtres (la liste d'envies est sous « Je le veux »).
+- **Journal culturel** : sorties (théâtre, cinéma, musée, concert, opéra, danse, comédie musicale), vues ou à voir, avec avis, et **répliques à apprendre** avec un mode d'entraînement.
 - **Réminiscences** : chaque lecteur se teste sur ce qu’il a lu et vu (questions automatiques tirées des fiches + cartes écrites à la main ou préparées par Claude), avec des révisions espacées.
 - **Citations** classées par genre ; on choisit depuis la fiche celles qui figurent dans l’onglet.
 - **Synchronisation** entre les appareils grâce à une base en ligne (Supabase).
@@ -38,9 +39,9 @@ Application web pour gérer une bibliothèque personnelle partagée à deux lect
 
 1. Sur GitHub, ouvrir le dépôt, puis **Add file › Upload files**.
 2. Déposer les fichiers modifiés (ils remplacent les anciens), puis **Commit changes**.
-3. Attendre une à deux minutes, puis fermer complètement l'appli sur le téléphone et la rouvrir.
+3. Attendre une dizaine de minutes (le temps que GitHub diffuse les fichiers), puis ouvrir l'appli : elle passe toute seule à la nouvelle version.
 
-À chaque mise à jour, le fichier `sw.js` change de numéro de version : c'est ce qui force les téléphones à prendre la nouvelle version.
+**Déposer tous les fichiers en une seule fois.** `index.html`, `style.css`, `app.js`, `data.js`, `memoire.js` et `sw.js` portent le même numéro de version (par exemple `biblio-v13`). L'appli ne change de version que lorsque les six sont à jour : tant qu'il en manque un, elle garde l'ancienne version complète.
 
 ---
 

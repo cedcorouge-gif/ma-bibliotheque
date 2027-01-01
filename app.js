@@ -1,7 +1,9 @@
+/* version biblio-v13 */
 'use strict';
 /* ============ Navigation ============ */
-const VUES=[['accueil','Accueil'],['tous','Livres'],['lectures','Lectures'],['genres','Genres'],['coeurs','Coups de cœur'],['citations','Citations'],['envies','Envies'],['journal','Journal'],['memoire','Réminiscences'],['completer','À compléter']];
-let vue=lire(CLE+'.vue','accueil');if(!VUES.some(v=>v[0]===vue))vue='accueil';
+const VUES=[['accueil','Accueil'],['tous','Livres'],['lectures','Lectures'],['coeurs','Coups de cœur'],['citations','Citations'],['journal','Journal culturel'],['memoire','Réminiscences'],['completer','À compléter']];
+let vue=lire(CLE+'.vue','accueil');if(vue==='genres'||vue==='envies')vue='tous';if(!VUES.some(v=>v[0]===vue))vue='accueil';
+let modeLivres=lire(CLE+'.modelivres','tableau')==='genre'?'genre':'tableau';
 let F={poss:'Tous',genre:'',statut:'',etagere:'',sans:false},lim={},anneeGraph=new Date().getFullYear(),dash={poss:P_AI,genre:'',auteur:''},plusTard=false,dernier=null;
 const PAS=120;
 const rechercher=liste=>{const mots=norm($('#q').value).split(' ').filter(Boolean);if(!mots.length)return liste;const t=index().texte;return liste.filter(l=>mots.every(m=>t.get(l.id).includes(m)))};
@@ -26,7 +28,7 @@ function afficher(){
   $('#compte').textContent=n+' livre'+(n>1?'s':'');
   const ong=$('#onglets'),gx=ong.scrollLeft;
   ong.innerHTML=VUES.map(([id,t])=>`<button class="${id===vue||(id==='accueil'&&vue==='recherche')?'on':''}" data-vue="${id}">${t}</button>`).join('');
-  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,genres:vGenres,coeurs:vCoeurs,citations:vCitations,memoire:vMemoire,envies:vEnvies,series:vSeries,journal:vJournal,completer:vCompleter}[vue];
+  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,coeurs:vCoeurs,citations:vCitations,memoire:vMemoire,journal:vJournal,completer:vCompleter}[vue];
   const sc=scrollY;$('#vue').innerHTML=f();majSync();
   ong.scrollLeft=gx;const act=ong.querySelector('.on');if(act){const r=act.offsetLeft,w=act.offsetWidth;if(r<ong.scrollLeft||r+w>ong.scrollLeft+ong.clientWidth)ong.scrollLeft=r-(ong.clientWidth-w)/2}
   if(vue!=='accueil'&&vue!=='recherche'&&vue!=='journal'&&!livres.length)$('#vue').innerHTML=vide('Ta bibliothèque est vide','Va dans <b style="display:inline">Accueil</b> pour importer ton fichier, ou ajoute un premier livre.');
@@ -61,9 +63,20 @@ function vLibrairie(){
 const COLS=[['Titre',l=>l.titre],['Auteur',l=>l.auteur],['Genre',l=>l.genre],['♥',l=>l.coeur?'♥':''],['Note',l=>l.note],['Parution',l=>l.parution],['Possession',l=>l.possession],['Statut',l=>l.statut],['Lu par',l=>l.luPar.join(', ')],['Lu le',l=>dateFr(l.luLe)],['Série',l=>l.serie],['Tome',l=>l.tome],['Éditeur',l=>l.editeur],['Langue',l=>l.langue],['Format',l=>l.format],['Étagère',l=>l.etagere],['Prêté à',l=>l.pretea],['Pages',l=>l.pages],['Ex.',l=>l.exemplaires>1?l.exemplaires:'']];
 function vTous(){
   const items=rechercher(livres).filter(l=>(F.poss==='Tous'||l.possession===F.poss)&&(!F.genre||genresDe(l).includes(F.genre))).sort(parAuteur);
+  const bascule=`<div class="bascule" role="group" aria-label="Affichage">${[['tableau','Tableau'],['genre','Par genre']].map(([v,t])=>`<button class="${modeLivres===v?'on':''}" aria-pressed="${modeLivres===v}" data-a="modelivres" data-v="${v}">${t}</button>`).join('')}</div>`;
+  const tete=`<div class="barre">${chips([['Tous','Tous'],...POSS.map(p=>[p,p])],F.poss,'poss')}${bascule}</div><div class="reglages">${sel('selGenre',genresUtilises(),F.genre,'Tous les genres')}</div>`;
+  const compte=`${items.length} livre${items.length>1?'s':''}. `;
+  if(!items.length)return tete+(F.poss===P_VEUX&&!livres.some(l=>l.possession===P_VEUX)?vide('Liste d’envies vide','Passe une fiche en « Je le veux » ou scanne un livre en librairie, puis choisis « Aux envies ».'):vide('Aucun livre','Change le filtre ou la recherche.'));
+  return tete+(modeLivres==='genre'?`<p class="note">${compte}Un livre de plusieurs genres apparaît dans chacun.</p>`+parGenre(items):`<p class="note">${compte}Touche une ligne pour ouvrir la fiche.</p>`+tableauLivres(items));
+}
+function tableauLivres(items){
   const n=lim.tous||PAS;
-  return chips([['Tous','Tous'],...POSS.map(p=>[p,p])],F.poss,'poss')+`<div class="reglages">${sel('selGenre',genresUtilises(),F.genre,'Tous les genres')}</div><p class="note">Touche une ligne pour ouvrir la fiche ; dans la fiche, touche n’importe quel champ (même vide) pour le renseigner.</p>`+
-    (items.length?`<div class="tabwrap"><table><thead><tr>${COLS.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${items.slice(0,n).map(l=>`<tr class="cl" data-id="${esc(l.id)}">${COLS.map(c=>`<td>${esc(c[1](l))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`+(items.length>n?`<button class="plus" data-a="plus" data-k="tous">Afficher la suite (${items.length-n})</button>`:''):vide('Aucun livre','Change le filtre ou la recherche.'));
+  return `<div class="tabwrap"><table><thead><tr>${COLS.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${items.slice(0,n).map(l=>`<tr class="cl" data-id="${esc(l.id)}">${COLS.map(c=>`<td>${esc(c[1](l))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`+(items.length>n?`<button class="plus" data-a="plus" data-k="tous">Afficher la suite (${items.length-n})</button>`:'');
+}
+function parGenre(items){
+  const m={};
+  for(const l of items){const g=genresDe(l);(g.length?g:['Sans genre']).forEach(x=>{if(!F.genre||x===F.genre)(m[x]||=[]).push(l)})}
+  return `<div class="kanban">${Object.entries(m).sort((a,b)=>b[1].length-a[1].length).map(([g,x])=>colonne(g,x,'g'+g)).join('')}</div>`;
 }
 /* ---- galeries ---- */
 function carteCouv(l){
@@ -92,15 +105,14 @@ function vCitations(){
     return entete+chipsG+`<div class="carnet">${l.slice(0,n).map(carte).join('')}</div>`+(l.length>n?`<button class="plus" data-a="plus" data-k="cit">Afficher la suite (${l.length-n})</button>`:'')}
   return entete+chipsG+gs.map(g=>`<details class="citgenre"${gs.length===1?' open':''}><summary>${esc(g)} <small>(${parG[g].length})</small></summary><div class="carnet">${parG[g].map(carte).join('')}</div></details>`).join('');
 }
-const THEMES_COEUR=[['Théâtre',['Théâtre']],['Cinéma',['Cinéma']],['Concert & Comédie musicale',['Concert · Opéra · Danse','Comédie musicale']],['Musées',['Musée']],['Autres sorties',['Autre']]];
 function vCoeurs(){
-  const items=rechercher(livres.filter(l=>l.coeur)).sort((a,b)=>(b.note===''?-1:b.note)-(a.note===''?-1:a.note)||parTitre(a,b));
-  const sj=filtreJ(journal.filter(o=>o.kind==='sortie'&&o.coeur)).sort((a,b)=>(b.note===''?-1:+b.note)-(a.note===''?-1:+a.note)||String(b.date).localeCompare(String(a.date)));
+  const parNote=(a,b)=>(b.note===''?-1:+b.note)-(a.note===''?-1:+a.note);
+  const items=rechercher(livres.filter(l=>l.coeur)).sort((a,b)=>parNote(a,b)||parTitre(a,b));
+  const sj=filtreJ(sorties().filter(o=>o.coeur)).sort((a,b)=>parNote(a,b)||String(b.date).localeCompare(String(a.date)));
   if(!items.length&&!sj.length)return vide('Pas encore de coup de cœur','Ouvre une fiche (livre ou sortie du journal culturel), modifie-la et coche « Coup de cœur ».');
-  const som=[['Livres',items.length],...THEMES_COEUR.map(([t,ty])=>[t,sj.filter(o=>ty.includes(o.type)).length])].filter(x=>x[1]);
-  return `<p class="note">Tes coups de cœur, par thème, de la meilleure note à la moins bonne.</p><div class="chips">${som.map(([t,n])=>`<a class="chipancre" href="#coeur-${norm(t).replace(/\W+/g,'-')}">${esc(t)} (${n})</a>`).join('')}</div>`
-   +(items.length?`<h3 class="theme" id="coeur-livres">Livres <small>(${items.length})</small></h3>${galerie(items,'coeurs')}`:'')
-   +THEMES_COEUR.map(([t,ty])=>{const l=sj.filter(o=>ty.includes(o.type));return l.length?`<h3 class="theme" id="coeur-${norm(t).replace(/\W+/g,'-')}">${esc(t)} <small>(${l.length})</small></h3><div class="jfil">${l.map(carteSortie).join('')}</div>`:''}).join('');
+  const blocs=[['livres','Livres',items.length,()=>galerie(items,'coeurs')],...TYPES_SORTIE.map((t,i)=>{const l=sj.filter(o=>o.type===t);return ['s'+i,COURT_TYPE[t],l.length,()=>`<div class="jgrille">${l.map(carteSortie).join('')}</div>`]})].filter(b=>b[2]);
+  return `<div class="chips">${blocs.map(([k,t,n])=>`<button data-a="ancre" data-v="coeur-${k}">${esc(t)} <small>${n}</small></button>`).join('')}</div><p class="note">De la meilleure note à la moins bonne.</p>`
+   +blocs.map(([k,t,n,f])=>`<section class="theme" id="coeur-${k}"><div class="titrevue"><span>${esc(t)}</span><span>${n}</span></div>${f()}</section>`).join('');
 }
 /* ---- kanban ---- */
 function colonne(titre,items,key){
@@ -112,23 +124,6 @@ function vLectures(){
   const cols=['À lire','En cours','Lu','Abandonné'].map(st=>colonne(st,base.filter(l=>l.statut===st),'k'+st));
   return `<p class="note ecranmobile">Fais glisser les colonnes vers la gauche pour voir « Abandonné ».</p><div class="kanban trois quatre">${cols.join('')}</div>`;
 }
-function vGenres(){
-  const base=rechercher(livres).sort(parAuteur),m={};
-  for(const l of base){const g=genresDe(l);(g.length?g:['Sans genre']).forEach(x=>(m[x]||=[]).push(l))}
-  const cols=Object.entries(m).sort((a,b)=>b[1].length-a[1].length);
-  return `<p class="note">Un livre de plusieurs genres apparaît dans chacun.</p><div class="kanban">${cols.map(([g,items])=>colonne(g,items,'g'+g)).join('')}</div>`;
-}
-/* ---- listes simples ---- */
-function vEnvies(){const items=rechercher(livres.filter(l=>l.possession===P_VEUX)).sort(parTitre);return items.length?paginer(items,'env',ligneLib):vide('Liste d’envies vide','Passe une fiche en « Je le veux » ou scanne un livre en librairie puis choisis « Aux envies ».')}
-function vSeries(){
-  const items=rechercher(livres.filter(l=>l.serie)).sort((a,b)=>fr(a.serie,b.serie)||(a.tome===''?9e9:a.tome)-(b.tome===''?9e9:b.tome)||parTitre(a,b));
-  if(!items.length)return vide('Aucune série','Renseigne « Série » et « Tome » dans une fiche.');
-  let h='',cur=null;
-  for(const l of items){if(l.serie!==cur){cur=l.serie;h+=`<div class="titrevue"><span>${esc(cur)}</span><span>${items.filter(x=>x.serie===cur).length}</span></div>`}
-    h+=`<button class="lib" data-id="${esc(l.id)}"><b>${l.tome!==''?'T'+esc(l.tome)+' · ':''}${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div></button>`}
-  return h;
-}
-function vPretes(){const items=rechercher(livres.filter(l=>l.pretea)).sort(parTitre);return items.length?items.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="m"><span class="pill">Prêté à ${esc(l.pretea)}</span></div></button>`).join(''):vide('Aucun prêt en cours','Renseigne « Prêté à » dans une fiche.')}
 const aComp=l=>l.aCompleter||!l.auteur;
 function vCompleter(){
   const tout=livres.filter(aComp),base=rechercher(livres),m=new Map();
@@ -197,13 +192,14 @@ function vAccueil(){
   return banniere()+`
   <div class="tuiles">
    <div class="tuile large"><div class="n">${base.length}</div><div class="t">${dash.poss===P_AI?'livres possédés (hors œuvres rangées dans un coffret)':dash.poss===P_VEUX?'livres que je veux':'livres empruntés'}${ex>base.length?` · ${ex} exemplaires`:''}</div>
-    <div class="chips"><button class="on">✔ Je l’ai</button><button data-vue="envies">☆ Je le veux ›</button></div>
+    <div class="chips"><button class="on" data-a="livresposs" data-v="${P_AI}">✔ Je l’ai</button><button data-a="livresposs" data-v="${P_VEUX}">☆ Je le veux ›</button></div>
     <div class="reglages">${sel('dGenre',genresUtilises(),dash.genre,'Tous les genres')}<input id="dAuteur" list="auteurs" placeholder="Un auteur…" value="${esc(dash.auteur)}"><datalist id="auteurs">${auteurs.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div></div>
    <div class="tuile"><div class="n">${luAn.length}</div><div class="t">lus en ${an}</div></div>
-   <button class="tuile lien" data-vue="coeurs"><div class="n">${coeurs.length+journal.filter(o=>o.kind==='sortie'&&o.coeur).length}</div><div class="t">coups de cœur ♥ ›</div></button>
+   <button class="tuile cliquable" data-vue="coeurs"><div class="n">${coeurs.length+journal.filter(o=>o.kind==='sortie'&&o.coeur).length}</div><div class="t">coups de cœur ♥ ›</div></button>
   </div>${aide}
-  ${bilanHtml}<div class="carton lus"><h3>Livres lus en ${anneeGraph} (${lusAn.length})</h3>${lusAn.length?(lusAn.length>6?`<details class="deroule"><summary>Voir les ${lusAn.length} livres</summary>${listeLus}</details>`:listeLus):'<p class="note">Aucun livre lu cette année-là. Change d’année avec ◀ ▶ dans le bilan.</p>'}${lusSansDate.length?`<div class="mois">Lus, sans date (${lusSansDate.length})</div>${lusSansDate.map(ligneLu).join('')}`:''}</div>
-  ${enCours.length?`<div class="carton lus"><h3>En cours de lecture (${enCours.length})</h3>${enCours.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.encours.length?'Lu par '+esc(l.encours.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}</div>`:''}
+  ${bilanHtml}
+  ${enCours.length?`<div class="carton lus"><h3>En cours de lecture (${enCours.length})</h3>${enCours.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.encours.length?'En cours : '+esc(l.encours.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}</div>`:''}
+  <div class="carton lus"><h3>Livres lus en ${anneeGraph} (${lusAn.length})</h3>${lusAn.length?(lusAn.length>6?`<details class="deroule"><summary>Voir les ${lusAn.length} livres</summary>${listeLus}</details>`:listeLus):'<p class="note">Aucun livre lu cette année-là. Change d’année avec ◀ ▶ dans le bilan.</p>'}${lusSansDate.length?`<div class="mois">Lus, sans date (${lusSansDate.length})</div>${lusSansDate.map(ligneLu).join('')}`:''}</div>
   <div class="carton"><h3>Livres lus par mois</h3><div class="nav"><button data-a="annee" data-d="-1" aria-label="Année précédente">◀</button><b>${anneeGraph}</b><button data-a="annee" data-d="1" aria-label="Année suivante">▶</button></div>${graphEmpile(mois,serMois,moisLong)}${legende(serMois)}</div>
   <div class="carton"><h3>Lectures par personne</h3>${lec.length?`<b style="font-size:14px">Cette année (${an})</b>${barres('an')}<b style="font-size:14px;display:block;margin-top:10px">Depuis le début</b>${barres('tout')}`:'<p class="note">Aucun lecteur renseigné.</p>'}</div>
   <div class="carton genres"><h3>Livres possédés par genre</h3>${parts.length?`<p class="note">${possedes().length} livres possédés. Un livre de plusieurs genres compte dans chacun. Touche un genre pour voir ses livres.</p><table class="tauteurs"><thead><tr><th>Genre</th><th>Livres</th></tr></thead><tbody>${parts.map(p=>`<tr><td><button class="nomaut" data-a="genre" data-v="${esc(p.nom)}">${esc(p.nom)}</button></td><td><span class="jauge"><i style="width:${p.n/parts[0].n*100}%"></i></span>${p.n}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Rien à afficher.</p>'}</div>
@@ -212,9 +208,10 @@ function vAccueil(){
   <h4>Au quotidien</h4><ul>
    <li><b>Chercher un livre (« est-ce que je l’ai ? ») :</b> tape dans la barre de recherche en haut (titre, auteur, ou œuvre d’un coffret) : les résultats s’affichent aussitôt. Le bouton à droite de la barre scanne un code-barres avec l’appareil photo.</li>
    <li><b>Ajouter un livre :</b> bouton « Ajouter un livre » (à la main, par scan ISBN, ou en photographiant le code-barres). Pour des tranches de livres : envoie la photo à Claude, qui prépare un fichier à importer ici.</li>
+   <li><b>Onglet Livres :</b> « Tableau » ou « Par genre », avec les mêmes filtres. Ta liste d’envies est sous « Je le veux ».</li>
    <li><b>Lecture :</b> ouvre la fiche, puis « En cours de lecture » ou « Marquer comme lu » : on choisit <b>qui</b> et <b>quand</b>. Un livre peut être lu plusieurs fois et par plusieurs personnes : chaque lecture s’ajoute à la rubrique « Lectures » de la fiche et compte dans les statistiques.</li>
    <li><b>Résumé, notes, citations :</b> dans la fiche, touche la rubrique et écris ; c’est enregistré au fil de la frappe. Chaque citation se modifie ou se supprime.</li>
-   <li><b>Journal culturel :</b> onglet « Journal ». Le + ajoute une sortie (théâtre, cinéma, musée, concert…), vue ou « à voir » avec sa date limite. « Mes répliques » sert à apprendre un rôle : ajoute les répliques une à une ou colle une scène entière, puis « S’entraîner ».</li>
+   <li><b>Journal culturel :</b> onglet du même nom. Le + ajoute une sortie (théâtre, cinéma, musée, concert…), vue ou « à voir » avec sa date limite. « Mes répliques » sert à apprendre un rôle : ajoute les répliques une à une ou colle une scène entière, puis « S’entraîner ».</li>
    <li><b>Inventaire :</b> onglet « À compléter », « Lancer l’inventaire » : scanne tes livres un par un, l’appli associe chaque code-barres à la bonne fiche (un toucher pour confirmer). Ensuite, ces livres sont reconnus instantanément au scan en librairie.</li>
    <li><b>Réminiscences :</b> chaque lecteur choisit ses thèmes (genres de livres, types de sorties, types de questions) et fait chaque jour une petite séance. Les questions sur les auteurs, les époques, les citations, les mises en scène et les lieux se fabriquent toutes seules à partir des fiches ; on peut aussi écrire ses propres cartes ou les faire préparer par Claude, dans la fiche d’un livre ou d’une sortie (« Cartes de mémoire »). Une carte sue revient de plus en plus tard, une carte ratée revient le lendemain.</li><li><b>Citations :</b> l’onglet les classe par genre. Sur la fiche du livre, « ★ Dans l’onglet Citations » permet de choisir celles qui y figurent.</li><li><b>Plusieurs livres en un (coffret, recueil, intégrale) :</b> dans le formulaire du livre, cadre « Plusieurs livres en un » : tape le titre de chaque œuvre puis « ＋ Ajouter ». Une œuvre que tu n’as pas encore en fiche est créée automatiquement.</li><li><b>Deux exemplaires, deux ISBN :</b> une fiche peut avoir plusieurs ISBN (séparés par une virgule). À l’inventaire, scanner le second exemplaire ajoute son ISBN sans remplacer le premier.</li><li><b>Titre presque identique :</b> quand tu crées un livre et que l’appli reconnaît un titre que tu as déjà, le bouton « C’est ce livre : l’associer » complète la fiche existante au lieu de créer un doublon.</li>
    <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Le même onglet liste aussi les livres sans genre, sans année, lus sans lecteur, et les doublons probables.</li></ul>
@@ -246,9 +243,9 @@ function bilan(R){
   /* sorties vues dans l'année (journal culturel) : théâtre et cinéma toujours affichés, les autres s'il y en a */
   const vues=journal.filter(o=>o.kind==='sortie'&&o.statut==='Vu'&&String(o.date).slice(0,4)===String(A));
   const nS=t=>vues.filter(o=>o.type===t).length;
-  const sorties=`<div class="chiffres sorties">${[['Théâtre','pièce vue','pièces vues'],['Cinéma','film vu','films vus']].map(([t,un,pl])=>`<button class="chiffre" data-a="bilansortie" data-v="${t}"><b>${nS(t)}</b><span>${nS(t)>1?pl:un}</span></button>`).join('')}${[['Concert · Opéra · Danse','concert'],['Comédie musicale','comédie musicale'],['Musée','musée']].filter(([t])=>nS(t)).map(([t,lib])=>`<button class="chiffre" data-a="bilansortie" data-v="${t}"><b>${nS(t)}</b><span>${nS(t)>1?lib.replace(/^(\S+)/,'$1s'):lib}</span></button>`).join('')}</div>`;
+  const tuilesS=tuilesSorties(vues,'bilansortie','');
   const groupe=(titre,html)=>`<div class="bgroupe"><h4>${titre}</h4>${html}</div>`;
-  const sortiesG=groupe(`Sorties culturelles · ${vues.length}`,sorties.replace('class="chiffres sorties"','class="chiffres sorties"'));
+  const sortiesG=groupe(`Sorties culturelles <em>${vues.length}</em>`,tuilesS);
   if(!ici.length)return `<div class="carton bilan"><h3>Bilan de l’année</h3>${nav}${groupe('Lectures',`<p class="note" style="text-align:center">Aucune lecture datée en ${A}.</p>`)}${sortiesG}</div>`;
   const livresAn=[...new Map(ici.map(r=>[r.l.id,r.l])).values()];
   const pages=ici.reduce((a,r)=>a+(+r.l.pages||0),0),sansPages=ici.filter(r=>!(+r.l.pages)).length;
@@ -261,12 +258,13 @@ function bilan(R){
   const relus=livresAn.filter(l=>l.lectures.filter(r=>anneeL(r)===A).length>1||l.lectures.some(r=>anneeL(r)!==null&&anneeL(r)<A)).length;
   const t=(n,lib)=>`<div class="chiffre"><b>${n}</b><span>${lib}</span></div>`;
   const lien=l=>`<a data-id="${esc(l.id)}">${esc(l.titre)}</a>`;
-  const sj=vues.filter(o=>o.coeur);
+  const sj=vues.filter(o=>o.coeur),topS=vues.filter(o=>o.note!=='').sort((a,b)=>b.note-a.note)[0];
   return `<div class="carton bilan"><h3>Bilan de l’année</h3>${nav}
-   ${groupe('Lectures',`<div class="chiffres">${t(ici.length,'lecture'+(ici.length>1?'s':''))}${t(pages.toLocaleString('fr-FR'),'pages lues')}${t(decouverts.length,'auteur'+(decouverts.length>1?'s':'')+' découvert'+(decouverts.length>1?'s':''))}${t(coeurs.length,'coup'+(coeurs.length>1?'s':'')+' de cœur')}</div>`)}
+   ${groupe(`Lectures <em>${ici.length}</em>`,`<div class="chiffres">${t(ici.length,'lecture'+(ici.length>1?'s':''))}${t(pages.toLocaleString('fr-FR'),'pages lues')}${t(decouverts.length,'auteur'+(decouverts.length>1?'s':'')+' découvert'+(decouverts.length>1?'s':''))}${t(coeurs.length,'coup'+(coeurs.length>1?'s':'')+' de cœur')}</div>`)}
    ${sortiesG}
    <div class="bfaits">
-    ${top?`<div><span>Meilleure note</span>${lien(top)} <span class="pill">${esc(top.note)}/10</span></div>`:''}
+    ${top?`<div><span>Livre le mieux noté</span>${lien(top)} <em class="pill">${esc(top.note)}/10</em></div>`:''}
+    ${topS?`<div><span>Sortie la mieux notée</span><a data-sortie="${esc(topS.id)}">${esc(topS.titre)}</a> <em class="pill">${esc(topS.note)}/10</em></div>`:''}
     ${gTop?`<div><span>Genre dominant</span>${esc(gTop[0])} (${gTop[1]})</div>`:''}
     <div><span>Par lecteur</span>${Object.entries(parP).map(([n,k])=>esc(n)+' : '+k).join(' · ')}${relus?` · ${relus} relu${relus>1?'s':''}`:''}</div>
    </div>
@@ -347,7 +345,7 @@ function voir(id){
   <div class="tete">${c?`<img class="grande" src="${esc(c)}" alt="">`:''}<div><h2>${esc(l.titre)}${l.coeur?' ♥':''}</h2><div class="auteur">${champ(l,'auteur',esc(l.auteur),'ajouter l’auteur')}</div><div>${badge(l)}</div></div></div>
   <div class="actions"><button class="plein" data-a="modifier" data-id="${esc(l.id)}">Modifier la fiche</button><button data-a="edlecture" data-k="encours" data-id="${esc(l.id)}">En cours de lecture</button><button data-a="edlecture" data-k="lecture" data-id="${esc(l.id)}">✔ ${l.lectures.length?'Je l’ai relu':'Marquer comme lu'}</button><button data-a="coeur" data-id="${esc(l.id)}">${l.coeur?'♡ Retirer le cœur':'♥ Coup de cœur'}</button></div>
   ${blocLectures(l)}
-  ${(()=>{const so=sorties().filter(o=>o.livreId===l.id);return so.length?`<h3>Au journal culturel</h3>${so.map(o=>`<button class="lib" data-sortie="${esc(o.id)}"><b>${esc(o.type)} · ${esc(o.titre)}</b><small>${o.statut==='À voir'?'à voir':dateFr(o.date)}${o.lieu?' · '+esc(o.lieu):''}</small></button>`).join('')}`:''})()}
+  ${(()=>{const so=sorties().filter(o=>o.livreId===l.id);return so.length?`<h3>Au journal culturel</h3>${so.map(o=>`<button class="lib" data-sortie="${esc(o.id)}"><b>${esc(libSortie(o))} · ${esc(o.titre)}</b><small>${o.statut==='À voir'?'à voir':dateFr(o.date)}${o.lieu?' · '+esc(o.lieu):''}</small></button>`).join('')}`:''})()}
   ${blocTexte(l,'resume','Résumé','ajouter un résumé')}
   ${blocTexte(l,'notes','Mes notes','ajouter mes notes')}
   <h3>Citations favorites</h3>${l.citations.map((q,i)=>edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===i?editeurTexte(q.texte):`<blockquote>${esc(q.texte)}<small><button data-a="edtexte" data-k="cit" data-i="${i}" data-id="${esc(l.id)}">Modifier</button> <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button> <button class="carnetcit${q.carnet===false?'':' on'}" data-a="memcarnet" data-id="${esc(l.id)}" data-i="${i}" title="Afficher ou non dans l’onglet Citations">${q.carnet===false?'☆ Pas dans l’onglet Citations':'★ Dans l’onglet Citations'}</button></small></blockquote>`).join('')}
@@ -737,6 +735,10 @@ document.addEventListener('click',async e=>{
     case 'ajouterinfo':F_.close();editer(null,{...dernier,possession:p});break;
     case 'puce':{formModifie=true;const s=w==='genre'?fGenres:fLuPar;s.has(v)?s.delete(v):s.add(v);b.classList.toggle('on')}break;
     case 'nouveaulu':{const n=(prompt('Prénom de la personne ?')||'').trim();if(n){fLuPar.add(n);const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=n;nb.className='on';nb.textContent=n;b.before(nb)}}break;
+    case 'livresposs':allerVue('tous');F.poss=v;afficher();break;
+    case 'modelivres':modeLivres=v;ecrire(CLE+'.modelivres',v);lim={};afficher();break;
+    case 'ancre':{const el=document.getElementById(v);if(el)scrollTo({top:el.getBoundingClientRect().top+scrollY-$('header').offsetHeight-6,behavior:'smooth'})}break;
+    case 'sgenre':{const h=$('#formS').elements.genreS;h.value=h.value===v?'':v;$$('#pGenreS button').forEach(x=>x.classList.toggle('on',x.dataset.v===h.value));formModifie=true}break;
     case 'bilansortie':jmode='fil';jtype=v;jFiltreAVoir=false;allerVue('journal');break;
     case 'assocdoublon':associerDoublon(id);break;
     case 'citgenre':citG=v;lim={};afficher();scrollTo(0,0);break;
@@ -792,15 +794,28 @@ let jmode='fil',jtype='',jFiltreAVoir=false,fAvec=new Set(),fPhoto,fSortieId,fRo
 const LIB_TYPE={'Théâtre':{auteur:'Auteur',mise:'Mise en scène',distribution:'Distribution',lieu:'Théâtre'},
   'Cinéma':{auteur:'Réalisateur',mise:'',distribution:'Acteurs',lieu:'Cinéma ou plateforme'},
   'Musée':{auteur:'Artiste(s)',mise:'Commissaire',distribution:'',lieu:'Musée'},
-  'Concert · Opéra · Danse':{auteur:'Compositeur ou chorégraphe',mise:'Mise en scène ou direction',distribution:'Interprètes',lieu:'Salle'},
-  'Comédie musicale':{auteur:'Auteur ou compositeur',mise:'Mise en scène',distribution:'Interprètes',lieu:'Salle'},
+  [T_CONCERT]:{auteur:'Compositeur, chorégraphe ou artiste',mise:'Mise en scène ou direction',distribution:'Interprètes',lieu:'Salle'},
   'Autre':{auteur:'Auteur ou artiste',mise:'',distribution:'Avec',lieu:'Lieu'}};
-const COUL_TYPE={'Théâtre':'#7a2433','Cinéma':'#25496e','Musée':'#8a5e12','Concert · Opéra · Danse':'#1e5a3a','Comédie musicale':'#9a3f6b','Autre':'#5a4a6e'};
-const COURT_TYPE={'Théâtre':'Théâtre','Cinéma':'Cinéma','Musée':'Musées','Concert · Opéra · Danse':'Concerts','Comédie musicale':'Com. musicales','Autre':'Autres'};
+const COUL_TYPE={'Théâtre':'#7a2433','Cinéma':'#25496e','Musée':'#8a5e12',[T_CONCERT]:'#1e5a3a','Autre':'#5a4a6e'};
+const COURT_TYPE={'Théâtre':'Théâtre','Cinéma':'Cinéma','Musée':'Musée',[T_CONCERT]:'Concert','Autre':'Autre'};
+const LONG_TYPE={...COURT_TYPE,[T_CONCERT]:'Concert, Opéra, Danse, Comédie musicale'};
+const SOUS_TYPE={'Théâtre':['pièce vue','pièces vues'],'Cinéma':['film vu','films vus'],'Musée':['visite','visites'],[T_CONCERT]:['opéra, danse, comédie musicale','opéra, danse, comédie musicale'],'Autre':['autre sortie','autres sorties']};
+/* nom affiché d'une sortie : « Opéra », « Comédie musicale »… si c'est précisé, sinon le type */
+const libSortie=o=>o.genreS||COURT_TYPE[o.type];
+const ICONE_TYPE={'Théâtre':'<path d="M4 5c5 2 11 2 16 0v7c0 5-4 8-8 9-4-1-8-4-8-9z"/><path d="M8 10.5c.8-.8 2-.8 2.800 0M13.200 10.500c.8-.8 2-.8 2.800 0M8.500 14.500c2 2 5 2 7 0"/>',
+ 'Cinéma':'<rect x="3" y="9" width="18" height="11" rx="1"/><path d="M3 9l1-4 16.500-1 .5 4M8 5l2 4M13 4.600l2 4.400"/>',
+ 'Musée':'<path d="M3 9l9-5 9 5zM5 9v8M9.700 9v8M14.300 9v8M19 9v8M3 20h18M4 17h16"/>',
+ [T_CONCERT]:'<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
+ 'Autre':'<path d="M3 8h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 8v10"/>'};
+/* tuiles par type de sortie : mêmes tuiles dans le bilan et dans le journal culturel */
+function tuilesSorties(vues,action,actif){
+  return `<div class="tsorties">${TYPES_SORTIE.filter(t=>t!=='Autre'||vues.some(o=>o.type===t)||actif===t).map(t=>{const n=vues.filter(o=>o.type===t).length;
+    return `<button class="tsortie${actif===t?' on':''}${n?'':' zero'}" style="--c:${COUL_TYPE[t]}" data-a="${action}" data-v="${esc(t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE_TYPE[t]}</svg><b>${n}</b><span>${COURT_TYPE[t]}</span><small>${SOUS_TYPE[t][n>1?1:0]}</small></button>`}).join('')}</div>`;
+}
 const MOIS_C=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const MOIS_L=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const joursAvant=d=>{if(!d)return null;const a=new Date(d+'T00:00:00'),b=new Date(aujourdhui()+'T00:00:00');return Math.round((a-b)/864e5)};
-const textJ=o=>norm([o.titre,o.auteur,o.mise,o.distribution,o.lieu,o.type,o.avis,o.phrases,o.personnage,(o.repliques||[]).map(r=>r.texte).join(' ')].join(' '));
+const textJ=o=>norm([o.titre,o.auteur,o.mise,o.distribution,o.lieu,o.type,o.genreS,o.avis,o.phrases,o.personnage,(o.repliques||[]).map(r=>r.texte).join(' ')].join(' '));
 function filtreJ(items){const mots=norm($('#q').value).split(' ').filter(Boolean);return mots.length?items.filter(o=>{const t=textJ(o);return mots.every(m=>t.includes(m))}):items}
 const pctRole=r=>r.repliques.length?Math.round(r.repliques.filter(x=>x.dernier==='su').length/r.repliques.length*100):0;
 
@@ -808,29 +823,28 @@ function carteSortie(o){
   const d=o.date?o.date.split('-'):null;
   return `<button class="jcarte${o.statut==='À voir'?' avoir':''}" data-sortie="${esc(o.id)}">
    <span class="jdate">${d?`<b>${+d[2]}</b><small>${MOIS_C[+d[1]-1]}</small>`:'<small>sans date</small>'}</span>
-   <span class="jcorps"><span class="jtype" style="color:${COUL_TYPE[o.type]}">${esc(o.type)}${o.statut==='À voir'&&o.dateFin?` · jusqu’au ${dateFr(o.dateFin)}`:''}</span>
+   <span class="jcorps"><span class="jtype" style="color:${COUL_TYPE[o.type]}">${esc(libSortie(o))}${o.statut==='À voir'&&o.dateFin?` · jusqu’au ${dateFr(o.dateFin)}`:''}</span>
    <b>${esc(o.titre)||'<i>sans titre</i>'}</b><span class="jsous">${[o.auteur,o.lieu].filter(Boolean).map(esc).join(' · ')}</span>
    <span class="jmeta">${o.note!==''?`<span class="jnote">${String(o.note).replace('.',',')}/10</span>`:''}${o.coeur?'<span class="jcoeur">♥</span>':''}${o.avec.length?`<span>avec ${esc(o.avec.join(', '))}</span>`:''}${o.statut==='À voir'&&o.dateFin&&joursAvant(o.dateFin)!==null&&joursAvant(o.dateFin)>=0?`<span class="jurgent">plus que ${joursAvant(o.dateFin)} j</span>`:''}</span></span></button>`;
 }
 function vJournal(){
   const an=new Date().getFullYear(),toutes=sorties();
   const vuesAn=toutes.filter(o=>o.statut==='Vu'&&(o.date||'').startsWith(String(an)));
-  const compteurs=TYPES_SORTIE.filter(t=>t!=='Autre'||vuesAn.some(o=>o.type==='Autre')).map(t=>{const n=vuesAn.filter(o=>o.type===t).length;
-    return `<button class="jcompteur${jtype===t&&jmode==='fil'?' on':''}" data-a="jtype" data-v="${esc(t)}"><span style="color:${COUL_TYPE[t]}">${COURT_TYPE[t]}</span><b>${n}</b></button>`}).join('');
   const rls=roles(),encours=rls.slice().sort((a,b)=>b.maj-a.maj)[0];
-  const onglets=`<div class="chips"><button class="${jmode==='fil'&&!jtype&&!jFiltreAVoir?'on':''}" data-a="jtout">Tout</button>${TYPES_SORTIE.map(t=>`<button class="${jmode==='fil'&&jtype===t?'on':''}" data-a="jtype" data-v="${esc(t)}">${COURT_TYPE[t]}</button>`).join('')}<button class="${jFiltreAVoir?'on':''}" data-a="javoir">À voir</button><button class="${jmode==='roles'?'on':''}" data-a="jroles">Mes répliques</button></div>`;
+  const onglets=`<div class="chips"><button class="${jmode==='fil'&&!jtype&&!jFiltreAVoir?'on':''}" data-a="jtout">Tout</button><button class="${jFiltreAVoir?'on':''}" data-a="javoir">À voir</button><button class="${jmode==='roles'?'on':''}" data-a="jroles">Mes répliques</button></div>`;
   const alerte=session&&meta.journalAbsent?`<div class="banniere">Le journal reste pour l’instant sur cet appareil : la base en ligne n’a pas encore de table « journal ». Ajoute-la dans Supabase (SQL Editor, voir le mode d’emploi) pour le partager entre vos téléphones.</div>`:'';
   if(jmode==='roles')return alerte+onglets+vRoles();
-  const tete=`<p class="note" style="text-align:center;margin:0 0 6px">Votre année culturelle ${an} : ${vuesAn.length} sortie${vuesAn.length>1?'s':''}</p><div class="jcompteurs">${compteurs}</div>
+  const tete=`<div class="bgroupe"><h4>Votre année culturelle ${an} <em>${vuesAn.length}</em></h4>${tuilesSorties(vuesAn,'jtype',jtype)}</div>
    <button class="jrepl" data-a="jroles"><span><small>Mes répliques</small>${encours?esc(encours.titre)+(encours.personnage?' · '+esc(encours.personnage):''):'Apprendre un rôle, une scène, un poème'}</span>${encours?`<b>${pctRole(encours)} %<small>sues</small></b>`:'<b>+</b>'}</button>`;
   let items=filtreJ(toutes);if(jtype)items=items.filter(o=>o.type===jtype);
   const avoir=items.filter(o=>o.statut==='À voir').sort((a,b)=>(a.dateFin||a.date||'9999').localeCompare(b.dateFin||b.date||'9999'));
   const vus=items.filter(o=>o.statut==='Vu').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.ajouteLe-a.ajouteLe);
-  if(!toutes.length)return alerte+onglets+tete+vide('Ton journal est vide','Touche le <b style="display:inline">+</b> en bas à droite pour noter une pièce, un film, un musée ou un concert. Tu peux aussi noter ce que tu as envie de voir, avec sa date limite.');
+  if(!toutes.length)return alerte+onglets+tete+vide('Ton journal culturel est vide','Touche le <b style="display:inline">+</b> en bas à droite pour noter une pièce, un film, un musée ou un concert. Tu peux aussi noter ce que tu as envie de voir, avec sa date limite.');
   let html='';
-  if(avoir.length)html+=`<div class="titrevue"><span>À voir</span><span>${avoir.length}</span></div>${avoir.map(carteSortie).join('')}`;
-  if(!jFiltreAVoir){let mc='';
-    for(const o of vus){const m=o.date?MOIS_L[+o.date.slice(5,7)-1]+' '+o.date.slice(0,4):'Sans date';if(m!==mc){mc=m;html+=`<div class="titrevue"><span>${m}</span><span>${vus.filter(x=>(x.date?MOIS_L[+x.date.slice(5,7)-1]+' '+x.date.slice(0,4):'Sans date')===m).length}</span></div>`}html+=carteSortie(o)}}
+  if(avoir.length)html+=`<div class="titrevue"><span>À voir</span><span>${avoir.length}</span></div><div class="jgrille">${avoir.map(carteSortie).join('')}</div>`;
+  if(!jFiltreAVoir){const parMois=new Map();
+    for(const o of vus){const m=o.date?MOIS_L[+o.date.slice(5,7)-1]+' '+o.date.slice(0,4):'Sans date';if(!parMois.has(m))parMois.set(m,[]);parMois.get(m).push(o)}
+    for(const[m,l]of parMois)html+=`<div class="titrevue"><span>${m}</span><span>${l.length}</span></div><div class="jgrille">${l.map(carteSortie).join('')}</div>`}
   return alerte+onglets+tete+(html||vide('Rien ici','Change de filtre ou de recherche.'));
 }
 /* ---- fiche d'une sortie ---- */
@@ -840,7 +854,7 @@ function voirSortie(id){
   const rl=roles().filter(r=>r.sortieId===o.id);
   ouvrir(`<button data-a="fermer">← Retour</button>
    <div class="tete">${couvs[o.id]?`<img class="grande" src="${esc(couvs[o.id])}" alt="">`:''}<div>
-    <p class="jtype" style="color:${COUL_TYPE[o.type]};margin-top:16px">${esc(o.type)}${o.date?' · '+(o.statut==='À voir'?'prévu le ':'')+dateFr(o.date):''}${o.statut==='À voir'?' · <b>à voir</b>':''}</p>
+    <p class="jtype" style="color:${COUL_TYPE[o.type]};margin-top:16px">${esc(libSortie(o))}${o.date?' · '+(o.statut==='À voir'?'prévu le ':'')+dateFr(o.date):''}${o.statut==='À voir'?' · <b>à voir</b>':''}</p>
     <h2 style="margin-top:2px">${esc(o.titre)}</h2>${o.auteur?`<div class="auteur">${esc(o.auteur)}</div>`:''}
     <div class="jmeta">${o.note!==''?`<span class="jnote">${String(o.note).replace('.',',')}/10</span>`:''}${o.coeur?'<span class="jcoeur">♥ coup de cœur</span>':''}</div></div></div>
    ${lignes.length?`<dl style="margin-top:14px">${lignes.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}
@@ -858,7 +872,7 @@ function editerSortie(id,pre={}){
   const lec=[...new Set([...lecteurs(),...o.avec])];
   ouvrir(`<h2 style="font-size:28px">${id?'Modifier la sortie':'Nouvelle sortie'}</h2>
   <form id="formS">
-   <label>Quoi ?</label><div class="puces" id="pType">${TYPES_SORTIE.map(t=>`<button type="button" data-a="stype" data-v="${esc(t)}" class="${o.type===t?'on':''}">${esc(t)}</button>`).join('')}</div><input type="hidden" name="type" value="${esc(o.type)}">
+   <label>Quoi ?</label><div class="puces" id="pType">${TYPES_SORTIE.map(t=>`<button type="button" data-a="stype" data-v="${esc(t)}" class="${o.type===t?'on':''}">${esc(LONG_TYPE[t])}</button>`).join('')}</div><input type="hidden" name="type" value="${esc(o.type)}">
    <label>Statut</label><div class="puces"><button type="button" data-a="sstatut" data-v="Vu" class="${o.statut==='Vu'?'on':''}">Vu</button><button type="button" data-a="sstatut" data-v="À voir" class="${o.statut==='À voir'?'on':''}">À voir</button></div><input type="hidden" name="statut" value="${esc(o.statut)}">
    <label>Titre *</label><input name="titre" required value="${esc(o.titre)}" placeholder="Titre de la pièce, du film, de l’exposition…">
    <div id="champsType"></div>
@@ -876,7 +890,8 @@ function editerSortie(id,pre={}){
 function majChampsType(o){
   const f=$('#formS');if(!f)return;const t=f.elements.type.value,L=LIB_TYPE[t];
   const val=k=>f.elements[k]?f.elements[k].value:(o?o[k]:'');
-  $('#champsType').innerHTML=['auteur','mise','distribution','lieu'].filter(k=>L[k]).map(k=>`<label>${L[k]}</label><input name="${k}" value="${esc(val(k)||'')}">`).join('');
+  const g=t===T_CONCERT?val('genreS')||'':'';
+  $('#champsType').innerHTML=(t===T_CONCERT?`<label>Plus précisément</label><div class="puces" id="pGenreS">${GENRES_CONCERT.map(x=>`<button type="button" data-a="sgenre" data-v="${x}" class="${g===x?'on':''}">${x}</button>`).join('')}</div><input type="hidden" name="genreS" value="${esc(g)}">`:'')+['auteur','mise','distribution','lieu'].filter(k=>L[k]).map(k=>`<label>${L[k]}</label><input name="${k}" value="${esc(val(k)||'')}">`).join('');
 }
 async function enregistrerSortie(f){
   const d=Object.fromEntries(new FormData(f));
@@ -996,5 +1011,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)synchronis
 charger();afficher();bandeau();
 chargerCouv().then(()=>{afficher();bandeau()});
 navigator.storage?.persist?.();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* nouvelle version prête : on recharge dès qu'aucune fenêtre n'est ouverte (pour ne jamais perdre une saisie) */
+if('serviceWorker' in navigator){
+  const avait=!!navigator.serviceWorker.controller;let attend=false;
+  const recharger=()=>{if(attend&&!document.querySelector('dialog[open]')){attend=false;location.reload()}};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(avait){attend=true;recharger()}});
+  for(const d of $$('dialog'))d.addEventListener('close',()=>setTimeout(recharger,1500));
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
+}
 if(enLigne()){if(session)synchroniser();else ouvrirConnexion()}

@@ -1,3 +1,4 @@
+/* version biblio-v13 */
 /* ===== Charte « Académie » : vert académique, or, ivoire — Cormorant Garamond & EB Garamond ===== */
 @font-face{font-family:"Cormorant Garamond";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/cormorant-garamond-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:"Cormorant Garamond";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2")}
@@ -9,7 +10,7 @@
 :root{--vert:#12392f;--vert2:#1d5443;--vert3:#0c2720;--or:#b8913a;--orclair:#dcc58a;--ivoire:#f5efe0;--carte:#fffdf7;--filet:#d9cdb0;--encre:#1f1b16;--gris:#6b6257;--bordeaux:#7a2433;
 --ok:#1e5a3a;--non:#8e2434;--maybe:#8a5e12;
 --titre:"Cormorant Garamond","Palatino Linotype",Palatino,Georgia,serif;--texte:"EB Garamond","Palatino Linotype",Palatino,Georgia,serif;
---s1:#2f5fb0;--s2:#b0303f;--s3:#c48a12;--s4:#1e7a52;--s5:#8a4a9e;--s6:#c9582a;--s7:#1b8fa6;--s8:#7a8a1e;--autres:#8f8576}
+--ocre:#7d5f1f;--sable:#fbf6e8;--s1:#2f5fb0;--s2:#b0303f;--s3:#c48a12;--s4:#1e7a52;--s5:#8a4a9e;--s6:#c9582a;--s7:#1b8fa6;--s8:#7a8a1e;--autres:#8f8576}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:var(--texte);font-size:18px;background:var(--ivoire);color:var(--encre);min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
 input,textarea,select,button{font:inherit;font-size:17px;color:var(--encre)}
@@ -176,7 +177,7 @@ dd .champ b{font-weight:400;color:var(--or);margin-left:6px;font-size:14px}
 @media (min-width:700px){dialog::backdrop{background:#0c2720aa}h1{font-size:30px}}
 .tuile .n,.carton .nav,.lus .qui{font-variant-numeric:lining-nums}
 @media (max-width:480px){h1{font-size:19px;letter-spacing:.07em}h1 span{margin-right:4px}#compte{display:none}.l1{justify-content:space-between}#sync{font-size:12px;padding:2px 8px}#onglets button{font-size:15px;padding:9px 10px 7px}.page{padding-right:16px}}
-@media (min-width:900px){svg.graph{max-width:620px;margin:0 auto}header{padding-left:calc((100vw - 1100px)/2 + 12px);padding-right:calc((100vw - 1100px)/2 + 12px)}#onglets{margin:0 calc(-1*((100vw - 1100px)/2 + 12px));padding:0 calc((100vw - 1100px)/2)}.tuiles{grid-template-columns:2fr 1fr 1fr}.tuile.large{grid-column:auto}}
+@media (min-width:900px){svg.graph{max-width:620px;margin:0 auto}.tuiles{grid-template-columns:2fr 1fr 1fr}.tuile.large{grid-column:auto}}
 /* tuiles centrées */
 .tuile{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .tuile .chips{justify-content:center}
@@ -189,12 +190,6 @@ dd .champ b{font-weight:400;color:var(--or);margin-left:6px;font-size:14px}
 .citation .src{display:block;text-align:right;margin-top:8px;font-family:var(--titre);font-size:16px;color:var(--vert)}
 .citation .src::before{content:"— "}
 .citation:hover{background:#fbf6e8}
-/* bilan */
-.bilan .chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 14px;text-align:center}
-.chiffre b{display:block;font-family:var(--titre);font-size:38px;font-weight:700;color:var(--vert);line-height:1;font-variant-numeric:lining-nums}
-.chiffre span{font-size:14px;font-style:italic;color:var(--gris)}
-.bilan dl{font-size:16px}.bilan dd a{display:inline;margin-right:10px}
-@media (max-width:480px){.bilan .chiffres{grid-template-columns:1fr 1fr;row-gap:14px}}
 /* auteurs */
 .tauteurs{width:100%;font-size:16px}
 .tauteurs th{position:static;background:none;color:var(--gris);border-bottom:1px solid var(--or);font-size:13px}
@@ -241,11 +236,6 @@ button.choix small{display:block;color:var(--non);font-size:13px}
 button.choix:hover{background:#fbf3d9}
 small.diag{display:block;font-size:13px;color:var(--gris);margin:4px 0}
 /* ===== Journal culturel ===== */
-.jcompteurs{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-bottom:10px}
-.jcompteur{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--carte);border:1px solid var(--or);outline:1px solid #b8913a55;outline-offset:-4px;padding:10px 4px;color:var(--encre)}
-.jcompteur span{font-family:var(--titre);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.jcompteur b{font-family:var(--titre);font-size:30px;line-height:1;color:var(--vert);font-variant-numeric:lining-nums}
-.jcompteur.on{background:#fbf3d9;outline:2px solid var(--or)}
 .jrepl{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--vert);color:var(--ivoire);border:1px solid var(--or);padding:12px 14px;margin-bottom:8px;text-align:left;font-size:16px}
 .jrepl small{display:block;font-family:var(--titre);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--orclair)}
 .jrepl b{font-family:var(--titre);font-size:28px;color:var(--orclair);text-align:right;line-height:1}.jrepl b small{font-size:11px;letter-spacing:0;text-transform:none;font-family:var(--texte);font-weight:400}
@@ -289,79 +279,139 @@ small.diag{display:block;font-size:13px;color:var(--gris);margin:4px 0}
 .entr button.ok{background:#1e5a3a;color:#fff;border-color:#1e5a3a}.entr button.ko{background:transparent;color:#ffc4c4;border-color:#ffc4c488}
 .entr.fin{text-align:center;padding-top:40px}.entr.fin h2{color:var(--orclair)}.entr.fin .note{color:#d9cfb4}.entr.fin .actions{justify-content:center}
 
-.lienfiche{display:block;margin:-4px 0 10px auto;font-size:13px;padding:4px 10px;background:none;border:none;color:#12392f;text-decoration:underline}
-fieldset.coffret{border:1px solid #dcc58a;border-radius:10px;padding:6px 12px 10px;margin:14px 0}
-fieldset.coffret legend{font-family:'Cormorant Garamond',serif;font-weight:600;color:#12392f;padding:0 6px}
-#doublon .dbl{background:#fbf3dc;border:1px solid #dcc58a;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}
-#doublon .dbl button{display:block;margin-top:6px;padding:6px 12px;font-size:14px}
-
-/* accueil : tuiles cliquables, listes déroulantes */
-button.tuile.lien{cursor:pointer;text-align:center;font:inherit;color:inherit}
-button.tuile.lien:hover{box-shadow:0 0 0 2px #dcc58a}
-details.deroule{margin-top:4px}
-details.deroule>summary{cursor:pointer;color:#8a6a24;font-style:italic;font-size:14px;padding:4px 0}
-/* coups de cœur par thème */
-h3.theme{font-family:'Cormorant Garamond',serif;color:#12392f;border-bottom:1px solid #dcc58a;margin:22px 0 10px;padding-bottom:4px}
-h3.theme small{color:#8a6a24;font-weight:400}
-a.chipancre{display:inline-block;border:1px solid #dcc58a;border-radius:999px;padding:4px 12px;margin:3px;color:#12392f;text-decoration:none;font-size:14px}
-/* lectures : 4 colonnes ; sur téléphone, 3 à l'écran et « Abandonné » en glissant */
+/* =====================================================================
+   Éléments communs : une seule règle pour tous les écrans
+   ===================================================================== */
+[hidden]{display:none!important}
+.boutons{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.carton>:last-child,.tuile>:last-child{margin-bottom:0}
+.carton h3 small,.page h3 small,.titrevue small{letter-spacing:.04em;color:var(--ocre);font-weight:600}
+.chips button small{font-size:13px;opacity:.75;margin-left:3px;font-variant-numeric:lining-nums}
+.titrevue{margin:26px 0 12px;padding:4px 0 6px}
+.titrevue span:last-child{font-variant-numeric:lining-nums;color:var(--ocre)}
+#vue>.titrevue:first-child{margin-top:6px}
+.champ.bloc{text-align:left;letter-spacing:0;color:var(--encre);padding:10px 12px;background:var(--carte);border:1px solid var(--filet)}
+.champ.bloc b{font-weight:400;color:var(--or);margin-left:6px;font-size:14px}
+.champ.bloc.vide{background:transparent;border:1px dashed #c9bb98;color:var(--gris);font-style:italic}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.lienfiche{display:block;margin:-2px 0 12px auto;font-size:14px;padding:4px 0;border:0;color:var(--vert);text-decoration:underline;text-decoration-color:var(--or);text-underline-offset:3px}
+fieldset.coffret{border:1px solid var(--or);padding:6px 14px 14px;margin:20px 0}
+fieldset.coffret legend{font-family:var(--titre);font-weight:700;font-size:17px;color:var(--vert);padding:0 8px}
+#doublon .dbl{background:#fbf3d9;border:1px solid var(--or);padding:10px 12px;margin:8px 0;font-size:15px;color:var(--encre)}
+#doublon .dbl button{display:block;margin-top:8px;font-size:15px}
+/* menus repliables : même chevron doré partout */
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";display:inline-block;width:7px;height:7px;border-right:2px solid var(--or);border-bottom:2px solid var(--or);transform:rotate(-45deg);margin:0 11px 2px 2px;transition:transform .15s}
+details[open]>summary::before{transform:rotate(45deg);margin-bottom:4px}
+details.deroule>summary{color:var(--ocre);font-style:italic;font-size:16px;padding:6px 0}
+details.carton>summary{font-family:var(--titre);font-size:17px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--vert);padding:2px 0}
+details.carton[open]>summary{border-bottom:1px solid var(--or);padding-bottom:8px;margin-bottom:14px}
+/* en-tête : onglets exactement de la largeur de la barre de recherche */
+@media (min-width:900px){
+ header{padding-left:max(14px,calc((100% - 1076px)/2));padding-right:max(14px,calc((100% - 1076px)/2))}
+ #onglets{margin:0;padding:0;justify-content:space-between}
+ #onglets button{flex:1 1 auto;padding:10px 6px 8px;letter-spacing:.07em;text-align:center}
+}
+/* ---- accueil ---- */
+button.tuile{font:inherit;color:inherit;letter-spacing:0;border-radius:0}
+button.tuile.cliquable:hover{background:#fbf3d9}
+button.tuile.cliquable .t{color:var(--vert)}
+.tuiles{margin-bottom:16px}.carton{margin-bottom:16px;padding:18px}
+/* ---- bilan et sorties culturelles ---- */
+.bgroupe{margin:18px 0 20px}
+.bgroupe h4{display:flex;align-items:center;gap:14px;font-family:var(--titre);font-size:16px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ocre);margin:0 0 14px}
+.bgroupe h4::before,.bgroupe h4::after{content:"";flex:1;border-top:1px solid var(--filet)}
+.bgroupe h4 em{display:none}
+.chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 0;text-align:center}
+.chiffre{padding:2px 8px}.chiffre+.chiffre{border-left:1px solid var(--filet)}
+.chiffre b{display:block;font-family:var(--titre);font-size:40px;font-weight:700;color:var(--vert);line-height:1;font-variant-numeric:lining-nums}
+.chiffre span{display:block;font-size:15px;font-style:italic;color:var(--gris);margin-top:5px}
+.tsorties{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tsortie{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"i n" "t t" "s s";align-items:center;text-align:left;letter-spacing:0;background:var(--sable);border:1px solid var(--filet);border-top:3px solid var(--c);padding:13px 15px 12px;color:var(--encre)}
+.tsortie svg{grid-area:i;width:38px;height:38px;padding:8px;background:var(--c);stroke:#fdf6e0;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;border-radius:50%}
+.tsortie b{grid-area:n;text-align:right;font-family:var(--titre);font-size:42px;line-height:1;font-weight:700;color:var(--c);font-variant-numeric:lining-nums}
+.tsortie span{grid-area:t;font-family:var(--titre);font-size:20px;font-weight:700;line-height:1.1;margin-top:11px;color:var(--vert)}
+.tsortie small{grid-area:s;font-size:14px;font-style:italic;color:var(--gris);line-height:1.25;margin-top:2px}
+.tsortie.zero svg{opacity:.55}.tsortie.zero b{color:#a99b80}
+.tsortie:hover{background:#fbf3d9}.tsortie.on{background:#fbf3d9;outline:2px solid var(--or);outline-offset:-1px}
+.bfaits{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 12px}
+.bfaits>div{border-left:3px solid var(--or);background:var(--sable);padding:9px 14px 10px;font-size:17px;line-height:1.35}
+.bfaits>div>span:first-child{display:block;font-family:var(--titre);font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ocre);margin-bottom:2px}
+.bfaits a{color:var(--vert);text-decoration:underline;text-decoration-color:var(--or);text-underline-offset:3px;cursor:pointer}
+.pill{font-style:normal;white-space:nowrap;font-variant-numeric:lining-nums}
+.bdetail dl{margin:10px 0 4px;gap:10px 18px}.bdetail dd a{display:inline-block;margin-right:16px}
+.bilan>.note{margin-top:10px}
+/* ---- livres : tableau ou par genre ---- */
+.barre{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;margin-bottom:12px}.barre .chips{margin:0}
+.bascule{display:flex;border:1px solid var(--vert)}
+.bascule button{border:0;border-radius:0;font-size:16px;padding:5px 16px}
+.bascule button.on{background:var(--vert);color:var(--orclair)}
+/* ---- coups de cœur et journal ---- */
+section.theme{margin-bottom:36px}
+.jgrille{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:12px}
+.jcarte{margin:0;padding:13px 15px;gap:15px}.jdate{width:54px;padding-right:13px}
+.jrepl{margin:0 0 8px;padding:14px 18px}
+/* ---- lectures : 4 colonnes ; sur téléphone, 3 à l'écran et « Abandonné » en glissant ---- */
 .kanban.quatre{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ecranmobile{display:none}
+/* ---- Réminiscences ---- */
+.memtete{padding-top:24px}.memtete .chiffres{margin-bottom:20px}
+.memtete>.note{text-align:center;margin:12px 0 0}
+button.grand{display:block;width:100%;max-width:460px;margin:0 auto;font-family:var(--titre);font-size:20px;font-weight:700;padding:12px}
+.memthemes h4{font-family:var(--titre);font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ocre);margin:22px 0 8px}
+.memthemes summary+h4{margin-top:0}
+.memthemes select{max-width:160px}
+label.coche{display:flex;align-items:center;gap:10px;margin:0;padding:5px 0;font-family:var(--texte);font-size:17px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--encre);line-height:1.25;cursor:pointer}
+label.coche input{width:20px;height:20px;padding:0;accent-color:var(--vert);flex:none}
+.coches{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:2px 20px}
+.memgenres{border-left:2px solid var(--orclair);padding-left:14px;margin:6px 0 0 9px}
+.texteaide{line-height:1.5;margin-bottom:10px}
+ul.aide{margin:0 0 16px;padding-left:24px;line-height:1.5}ul.aide li{margin:8px 0}ul.aide li::marker{color:var(--or)}
+ul.aide code{background:#ebe1c8;padding:1px 6px;font-size:.82em;overflow-wrap:anywhere}
+.memprog{display:flex;justify-content:space-between;font-size:15px;color:var(--gris);margin-top:16px}
+.membarre{height:4px;background:#ebe1c8;margin:8px 0 20px}.membarre i{display:block;height:100%;background:var(--or)}
+.memsrc{font-size:16px;color:var(--ocre)}
+.page h2.memq{font-size:28px;line-height:1.2;margin:8px 0 20px}
+.memchoix{display:grid;gap:10px}.memchoix button{text-align:left;padding:13px 16px;font-size:18px;letter-spacing:0;background:var(--carte);color:var(--encre)}
+.memchoix button:disabled{opacity:1}
+.memchoix button.bon{background:var(--ok);color:#fff;border-color:var(--ok)}
+.memchoix button.faux{background:var(--non);color:#fff;border-color:var(--non)}
+.memverdict{font-size:18px;margin:18px 0 0}.memverdict.ok{color:var(--ok)}.memverdict.ko{color:var(--non)}
+.memrep{background:var(--carte);border:1px solid var(--or);outline:1px solid #b8913a66;outline-offset:-5px;padding:20px;font-size:19px;line-height:1.5;margin-bottom:16px}
+.memjuge button{flex:1}
+/* cartes dans la fiche */
+.memcarte{position:relative;background:var(--carte);border:1px solid var(--filet);border-left:3px solid var(--or);padding:10px 42px 10px 14px;margin:0 0 10px;line-height:1.4}
+.memcarte b{display:block}.memcarte span{display:block;color:var(--gris)}.memcarte small{font-size:13px;font-style:italic;color:var(--ocre)}
+.memcarte .x{position:absolute;top:4px;right:4px;border:0;padding:6px 10px;font-size:15px}
+.ajcarte{display:grid;gap:10px;margin:14px 0 0}.ajcarte button{justify-self:start}
+.sousbloc{font-family:var(--titre);font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ocre);margin:22px 0 0}
+/* ---- citations ---- */
+button.carnetcit{border:0;color:var(--ocre);padding:0 4px}button.carnetcit.on{font-weight:600}
+blockquote small{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}blockquote small button{margin:0}
+details.citgenre{border-bottom:1px solid var(--filet);padding:6px 0}
+details.citgenre>summary{font-family:var(--titre);font-size:22px;font-weight:700;color:var(--vert);padding:8px 0}
+details.citgenre>summary small{color:var(--ocre);font-weight:600;font-size:17px}
+details.citgenre .carnet{padding-top:12px}
+/* ---- téléphone ---- */
 @media (max-width:600px){
  .kanban.quatre{grid-template-columns:repeat(4,calc((100% - 10px)/3));overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
  .kanban.quatre .col{scroll-snap-align:start}
  .ecranmobile{display:block;text-align:center}
+ .carton{padding:16px 14px}
+ .chiffres{grid-template-columns:1fr 1fr}.chiffre:nth-child(odd){border-left:0}
+ .tsorties{grid-template-columns:1fr 1fr;gap:10px}.tsortie{padding:11px 12px}.tsortie b{font-size:36px}.tsortie svg{width:34px;height:34px;padding:7px}
+ .bfaits{gap:10px}
+ .bdetail dl{grid-template-columns:1fr;gap:2px}.bdetail dd{margin-bottom:10px}
+ .barre .chips{width:100%}.bascule{width:100%}.bascule button{flex:1}
+ .deux>div{min-width:0}
+ .memjuge button,.boutons>button{flex:1 1 auto}
 }
-h3.theme{scroll-margin-top:130px}
-
-.bilan .chiffres.sorties{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));border-top:1px solid #e6d9b5;padding-top:10px}
-.bilan button.chiffre{background:none;border:none;font:inherit;color:inherit;cursor:pointer;padding:0}
-
-/* bilan : deux groupes (lectures / sorties) et faits marquants */
-.bgroupe{margin:10px 0 4px}
-.bgroupe h4{text-align:center;font-family:var(--titre);font-variant:small-caps;letter-spacing:.08em;color:#8a6a24;font-size:15px;margin:6px 0 8px;display:flex;align-items:center;gap:10px}
-.bgroupe h4::before,.bgroupe h4::after{content:'';flex:1;border-top:1px solid #e6d9b5}
-.bilan .bgroupe .chiffres{margin:0 0 8px}
-.bilan .chiffres.sorties{border-top:none;padding-top:0}
-.bilan .chiffres.sorties .chiffre b{font-size:32px}
-.bfaits{display:grid;gap:6px;margin:12px 0 6px;font-size:15px}
-.bfaits>div{background:#fbf6e8;border-radius:8px;padding:7px 10px}
-.bfaits>div>span:first-child{display:block;font-size:12px;font-variant:small-caps;letter-spacing:.06em;color:#8a6a24}
-.bfaits a{display:inline}
-@media (min-width:700px){.bfaits{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
-.bdetail dl{font-size:15px;margin-top:6px}.bdetail dd a{display:inline;margin-right:10px}
-button.tuile.lien{text-align:center}
-
-/* ---- Réminiscences ---- */
-.memtete .chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-bottom:12px}
-@media (max-width:480px){.memtete .chiffres{grid-template-columns:1fr 1fr;row-gap:12px}}
-button.grand{display:block;width:100%;font-size:18px;padding:12px}
-.memthemes h4,.carton>details h4{font-family:var(--titre);font-variant:small-caps;letter-spacing:.06em;color:#8a6a24;margin:14px 0 4px}
-details.carton>summary{cursor:pointer;font-family:var(--titre);font-weight:600;color:var(--vert);font-size:18px}
-label.coche{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:16px}
-label.coche input{width:20px;height:20px;accent-color:#12392f;flex:none}
-label.coche.mini{display:inline-flex;width:48%;font-size:14px}
-#memimport{width:100%;box-sizing:border-box}
-.memprog{display:flex;justify-content:space-between;font-size:13px;color:var(--gris);margin-top:8px}
-.membarre{height:4px;background:#e6d9b5;border-radius:2px;margin:6px 0 14px}.membarre i{display:block;height:100%;background:#b8913a;border-radius:2px}
-.memsrc{font-size:14px;color:#8a6a24;margin:0}
-h2.memq{font-size:26px;line-height:1.25;margin:10px 0 16px}
-blockquote.memcit{font-style:italic;font-size:18px;border-left:3px solid #b8913a;padding-left:12px;margin:0 0 16px}
-.memchoix{display:grid;gap:8px}.memchoix button{text-align:left;padding:12px 14px;font-size:17px}
-.memchoix button.bon{background:#1e5a3a;color:#fff;border-color:#1e5a3a}
-.memchoix button.faux{background:#8b2e2e;color:#fff;border-color:#8b2e2e}
-.memchoix button:disabled{opacity:1}
-.memverdict{font-size:17px;margin:14px 0 6px}.memverdict.ok{color:#1e5a3a}.memverdict.ko{color:#8b2e2e}
-.memrep{background:#fbf6e8;border:1px solid #dcc58a;border-radius:10px;padding:14px;font-size:18px;margin-bottom:14px}
-.memjuge button{flex:1}
-/* cartes dans la fiche */
-.carte{position:relative;background:#fbf6e8;border:1px solid #e6d9b5;border-radius:8px;padding:8px 34px 8px 10px;margin:6px 0}
-.carte b{display:block}.carte span{display:block;color:var(--gris)}.carte small{font-size:11px;color:#8a6a24}
-.carte .x{position:absolute;top:6px;right:6px;border:none;background:none;padding:2px 6px}
-.ajcarte{display:grid;gap:6px;margin:8px 0}.ajcarte input,.ajcarte textarea{width:100%;box-sizing:border-box}
-#memcolle{width:100%;box-sizing:border-box;margin-top:6px}
-/* citations : carnet et genres */
-button.carnetcit{border:none;background:none;color:#8a6a24;padding:0 4px}button.carnetcit.on{color:#b8913a;font-weight:600}
-details.citgenre{margin:10px 0;border-bottom:1px solid #e6d9b5;padding-bottom:6px}
-details.citgenre>summary{cursor:pointer;font-family:var(--titre);font-size:20px;font-weight:600;color:var(--vert);padding:6px 0}
-details.citgenre>summary small{color:#8a6a24;font-weight:400}
+/* ---- finitions ---- */
+.tsortie{align-content:start}
+.couv:has(.noteb) .fauxcouv{padding-bottom:24px}
+.noteb{bottom:6px;left:50%;transform:translateX(-50%);font-variant-numeric:lining-nums;padding:0 8px}
+.auteur .champ b{font-style:normal;font-weight:400;font-size:14px;color:var(--or);margin-left:6px}
+@media (min-width:900px){.galerie{grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:18px 14px}td:first-child,th:first-child{max-width:330px}}
+@media (max-width:480px){h1{font-size:15px;letter-spacing:.03em;min-width:0}.l1{gap:6px}}
+@media (min-width:900px) and (max-width:1180px){#onglets button{font-size:clamp(12.5px,1.42vw,16px);letter-spacing:.03em;padding-left:3px;padding-right:3px}}
