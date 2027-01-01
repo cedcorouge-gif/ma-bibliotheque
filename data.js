@@ -1,7 +1,7 @@
 'use strict';
 /* ============ Constantes ============ */
 const CLE='bibliotheque.v2', ANC='bibliotheque.v1';
-const GENRES=['Roman','Classique','Policier / Thriller','Science-fiction / Fantasy','Poésie','Théâtre','Essai','Histoire','Philosophie','Psychologie','Sociologie & Anthropologie','Éducation','Jeunesse','BD / Manga','Géopolitique / Relations internationales','Religion','Sciences','Économie','Droit','Politique / Société','Écologie / Agriculture'];
+const GENRES=['Roman','Classique','Policier / Thriller','Science-fiction / Fantasy','Poésie','Théâtre','Essai','Histoire','Philosophie','Psychologie','Sociologie & Anthropologie','Éducation','Cuisine','Jeunesse','BD / Manga','Géopolitique / Relations internationales','Religion','Sciences','Économie','Droit','Politique / Société','Écologie / Agriculture'];
 const P_AI='Je l’ai',P_VEUX='Je le veux',P_EMP='Emprunté',POSS=[P_AI,P_VEUX,P_EMP];
 const STATUTS=['À lire','En cours','Lu','Abandonné'],LANGUES=['Français','Anglais','Autre'],FORMATS=['Broché','Poche','Relié','Numérique','Audio'],ETAGERES=['Salon','Chambre','Bureau','Cave','Cartons'];
 const COULEURS=['#7b2d26','#1f4e5f','#2f5233','#5a3d6b','#8a5a22','#24395c','#6e2446','#3f3a36'];
@@ -105,7 +105,7 @@ function normaliser(x,{garderId=false,via='Import'}={}){
   const ex=parseInt(x.exemplaires);b.exemplaires=ex>0?ex:1;
   b.dans=Array.isArray(x.dans)?[...new Set(x.dans.map(String))]:[];
   b.citations=Array.isArray(x.citations)?x.citations.filter(c=>c&&c.texte).map(c=>({texte:String(c.texte),page:String(c.page||'')})):[];
-  b.isbn=isbnValide(x.isbn)||String(x.isbn||'').replace(/\D/g,'');
+  b.isbn=[...new Set(String(x.isbn||'').split(/[,;/]+/).map(s=>isbnValide(s)||s.replace(/[^\dX]/gi,'')).filter(Boolean))].join(', ');
   b.via=['Manuel','Photo','ISBN','Import'].includes(x.via)?x.via:via;
   b.ajouteLe=Number(x.ajouteLe)||Date.now();
   b.aCompleter=x.aCompleter===true||/^(true|oui|yes)$/i.test(s('aCompleter'));
@@ -359,19 +359,19 @@ function completerFiche(l,x){
   if(ch)touch(l);return ch;
 }
 function ajouterListe(items){
-  const parCle=new Map(livres.map(l=>[cle(l),l])),parIsbn=new Map(livres.filter(l=>l.isbn).map(l=>[l.isbn,l]));
+  const parCle=new Map(livres.map(l=>[cle(l),l])),parIsbn=new Map(livres.flatMap(l=>isbnsDe(l).map(i=>[i,l])));
   let n=0,comp=0,ign=0;const idMap={},liens=[],ajoutes=[],touches=[];
   for(const x of items){
     if(!x||!String(x.titre||'').trim()){ign++;continue}
     const b=normaliser(x,{via:'Import'});
-    const ex=parCle.get(cle(b))||(b.isbn&&parIsbn.get(b.isbn));
+    const ex=parCle.get(cle(b))||isbnsDe(b).map(i=>parIsbn.get(i)).find(Boolean);
     if(ex){
       idMap[b.id]=ex.id;
       if(ajoutes.includes(ex)){ign++}else if(completerFiche(ex,b)){comp++;touches.push([ex,b])}else ign++;
       if(x.contenuDans||x.contient)liens.push([ex,sansLien(x.contenuDans),sansLien(x.contient)]);
       continue;
     }
-    touch(b);livres.push(b);ajoutes.push(b);parCle.set(cle(b),b);if(b.isbn)parIsbn.set(b.isbn,b);
+    touch(b);livres.push(b);ajoutes.push(b);parCle.set(cle(b),b);isbnsDe(b).forEach(i=>parIsbn.set(i,b));
     if(x.contenuDans||x.contient)liens.push([b,sansLien(x.contenuDans),sansLien(x.contient)]);
     if(typeof x.couverture==='string'&&/^(data:image\/|https:\/\/)/.test(x.couverture))setCouv(b.id,x.couverture);
     n++;
@@ -414,6 +414,9 @@ async function importerFichier(fic,remplacer){
 }
 
 /* ============ ISBN : validation et recherche en ligne ============ */
+/* un livre peut avoir plusieurs ISBN (exemplaires de deux éditions) : « 978…, 978… » */
+const isbnsDe=l=>String(l.isbn||'').split(/[,;\s/]+/).filter(Boolean);
+const aIsbn=(l,x)=>!!x&&isbnsDe(l).includes(x);
 function isbnValide(s){
   s=String(s||'').replace(/[\s-]/g,'').toUpperCase();
   if(/^97[89]\d{10}$/.test(s)){let t=0;for(let i=0;i<12;i++)t+=+s[i]*(i%2?3:1);return (10-t%10)%10===+s[12]?s:null}
@@ -498,7 +501,7 @@ async function chercherTitre(l){
 }
 /* complète seulement les champs vides ; renvoie true si quelque chose a changé */
 async function enrichir(l){
-  const info=l.isbn?await chercherISBN(l.isbn):await chercherTitre(l);
+  const info=l.isbn?await chercherISBN(isbnsDe(l)[0]):await chercherTitre(l);
   if(!info)return false;let ch=false;
   for(const k of ['auteur','editeur','pages','resume','langue'])if(!l[k]&&info[k]){l[k]=info[k];ch=true}
   if(!l.isbn&&isbnValide(info.isbn)){l.isbn=isbnValide(info.isbn);ch=true}

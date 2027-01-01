@@ -290,3 +290,7 @@ small.diag{display:block;font-size:13px;color:var(--gris);margin:4px 0}
 .entr.fin{text-align:center;padding-top:40px}.entr.fin h2{color:var(--orclair)}.entr.fin .note{color:#d9cfb4}.entr.fin .actions{justify-content:center}
 
 .lienfiche{display:block;margin:-4px 0 10px auto;font-size:13px;padding:4px 10px;background:none;border:none;color:#12392f;text-decoration:underline}
+fieldset.coffret{border:1px solid #dcc58a;border-radius:10px;padding:6px 12px 10px;margin:14px 0}
+fieldset.coffret legend{font-family:'Cormorant Garamond',serif;font-weight:600;color:#12392f;padding:0 6px}
+#doublon .dbl{background:#fbf3dc;border:1px solid #dcc58a;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}
+#doublon .dbl button{display:block;margin-top:6px;padding:6px 12px;font-size:14px}

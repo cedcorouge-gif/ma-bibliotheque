@@ -200,7 +200,7 @@ function vAccueil(){
    <li><b>Résumé, notes, citations :</b> dans la fiche, touche la rubrique et écris ; c’est enregistré au fil de la frappe. Chaque citation se modifie ou se supprime.</li>
    <li><b>Journal culturel :</b> onglet « Journal ». Le + ajoute une sortie (théâtre, cinéma, musée, concert…), vue ou « à voir » avec sa date limite. « Mes répliques » sert à apprendre un rôle : ajoute les répliques une à une ou colle une scène entière, puis « S’entraîner ».</li>
    <li><b>Inventaire :</b> onglet « À compléter », « Lancer l’inventaire » : scanne tes livres un par un, l’appli associe chaque code-barres à la bonne fiche (un toucher pour confirmer). Ensuite, ces livres sont reconnus instantanément au scan en librairie.</li>
-   <li><b>Coffrets :</b> dans la fiche d’un livre, « Contenu dans » / « Contient » relient les œuvres.</li>
+   <li><b>Plusieurs livres en un (coffret, recueil, intégrale) :</b> dans le formulaire du livre, cadre « Plusieurs livres en un » : tape le titre de chaque œuvre puis « ＋ Ajouter ». Une œuvre que tu n’as pas encore en fiche est créée automatiquement.</li><li><b>Deux exemplaires, deux ISBN :</b> une fiche peut avoir plusieurs ISBN (séparés par une virgule). À l’inventaire, scanner le second exemplaire ajoute son ISBN sans remplacer le premier.</li><li><b>Titre presque identique :</b> quand tu crées un livre et que l’appli reconnaît un titre que tu as déjà, le bouton « C’est ce livre : l’associer » complète la fiche existante au lieu de créer un doublon.</li>
    <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Le même onglet liste aussi les livres sans genre, sans année, lus sans lecteur, et les doublons probables.</li></ul>
   <h4>Partager la bibliothèque entre appareils (Supabase)</h4>
   <p class="note">Sans cette étape, tes livres restent dans le navigateur de chaque appareil (bouton « Non synchronisé »). Avec Supabase, gratuit, Mélanie et Cédric voient la même bibliothèque, protégée par un code d’accès. À faire une seule fois, environ 15 minutes, de préférence depuis un ordinateur. Les intitulés de Supabase peuvent légèrement changer.</p>
@@ -353,11 +353,11 @@ async function lecteurActif(){
 }
 
 /* ============ Formulaire ============ */
-let couvForm,fGenres,fLuPar,fDans,fContient,fId,fVia,fResume='',fLectures=0,fEncours=0,fStatutInit='';
+let couvForm,fGenres,fLuPar,fDans,fContient,fNouv=[],fId,fVia,fResume='',fLectures=0,fEncours=0,fStatutInit='';
 function majApercu(){const el=$('#apercu');if(!el)return;const c=couvForm===null?null:(couvForm??couvs[fId]);el.innerHTML=c?`<img class="mini" src="${esc(c)}" alt="">`:''}
 function chipsLiens(){
   const p=index().parId,h=(arr,w)=>arr.map(i=>p.get(i)).filter(Boolean).map(x=>`<button type="button" data-a="retirerlien" data-w="${w}" data-id="${esc(x.id)}">${esc(x.titre)} ✕</button>`).join('');
-  $('#lDans').innerHTML=h(fDans,'dans');$('#lCont').innerHTML=h(fContient,'cont');
+  $('#lDans').innerHTML=h(fDans,'dans');$('#lCont').innerHTML=h(fContient,'cont')+fNouv.map((t,i)=>`<button type="button" data-a="retirernouv" data-v="${i}">${esc(t)} <small>(nouveau)</small> ✕</button>`).join('');
 }
 function optionsLivres(){const s=new Map();livres.filter(x=>x.id!==fId).forEach(x=>{let k=x.titre+(x.auteur?' — '+x.auteur:'');while(s.has(k))k+=' ';s.set(k,x.id)});return s}
 let optLivres=new Map();
@@ -367,14 +367,14 @@ function editer(id,pre={},focus=''){
   const l=ex||{...modele(),titre:pre.titre??$('#q').value,auteur:pre.auteur||'',editeur:pre.editeur||'',pages:pre.pages||'',langue:pre.langue||'',resume:pre.resume||'',isbn:pre.isbn||'',possession:pre.possession||P_AI,via:pre.via||'Manuel',aCompleter:!!pre.aCompleter};
   fId=id||uid();fVia=l.via;couvForm=pre.couverture;
   fGenres=new Set(genresDe(l));fLuPar=new Set();fResume=l.resume||'';fLectures=l.lectures.length;fStatutInit=l.statut;fEncours=l.encours.length;
-  fDans=[...l.dans];fContient=ex?contient(ex).map(x=>x.id):[];
+  fDans=[...l.dans];fContient=ex?contient(ex).map(x=>x.id):[];fNouv=[];
   optLivres=optionsLivres();
   const lec=lecteurs();
   ouvrir(`<button data-a="fermer">← Annuler</button><h2>${id?'Modifier':'Nouveau livre'}</h2>
   <form id="form" data-fid="${esc(id||'')}">
   <div class="actions" style="margin-top:14px"><button type="button" data-a="scanform">Scanner le code-barres</button><button type="button" data-a="photo">Photo du livre</button></div>
   <input type="file" id="photolivre" accept="image/*" capture="environment" hidden>
-  <label>ISBN (code-barres)</label><div class="rangee"><input name="isbn" inputmode="numeric" value="${esc(l.isbn)}"><button type="button" data-a="chercher">Chercher</button></div><div id="msgisbn"></div>
+  <label>ISBN (code-barres ; plusieurs possibles, séparés par une virgule)</label><div class="rangee"><input name="isbn" inputmode="numeric" value="${esc(l.isbn)}"><button type="button" data-a="chercher">Chercher</button></div><div id="msgisbn"></div>
   <label>Titre *</label><input name="titre" required value="${esc(l.titre)}"><div id="doublon"></div>
   <label>Auteur</label><input name="auteur" value="${esc(l.auteur)}">
   <label>Genre (plusieurs choix)</label><div class="puces" id="pGenre">${genresUtilises().map(g=>`<button type="button" data-a="puce" data-w="genre" data-v="${esc(g)}" class="${fGenres.has(g)?'on':''}">${esc(g)}</button>`).join('')}</div>
@@ -399,14 +399,17 @@ function editer(id,pre={},focus=''){
   <div><label>Pages</label><input name="pages" type="number" inputmode="numeric" value="${esc(l.pages)}"></div></div>
   <div class="deux"><div><label>Exemplaires</label><input name="exemplaires" type="number" min="1" inputmode="numeric" value="${esc(l.exemplaires)}"></div>
   <div><label>Prêté à</label><input name="pretea" value="${esc(l.pretea)}"></div></div>
-  <label>Contenu dans (coffret ou recueil)</label><div class="puces" id="lDans"></div><input id="ajDans" list="listeLivres" placeholder="Chercher un titre…"><datalist id="listeLivres">${[...optLivres.keys()].map(k=>`<option value="${esc(k)}">`).join('')}</datalist>
-  <label>Contient (œuvres de ce coffret)</label><div class="puces" id="lCont"></div><input id="ajCont" list="listeLivres" placeholder="Chercher un titre…">
+  <fieldset class="coffret"><legend>Plusieurs livres en un (coffret, recueil, intégrale…)</legend>
+  <label>Ce volume contient</label><div class="puces" id="lCont"></div><div class="rangee"><input id="ajCont" list="listeLivres" placeholder="Titre d’une œuvre (existante ou nouvelle)…"><button type="button" data-a="ajcont">＋ Ajouter</button></div>
+  <p class="note">Tape le titre de chaque œuvre puis « Ajouter » : si tu l’as déjà en fiche, elle est reliée ; sinon une fiche est créée pour elle (même auteur), rangée dans ce volume. Elle comptera dans tes lectures et ressortira à la recherche.</p>
+  <label>Ce livre est rangé dans (un coffret, un recueil…)</label><div class="puces" id="lDans"></div><input id="ajDans" list="listeLivres" placeholder="Chercher un titre…"><datalist id="listeLivres">${[...optLivres.keys()].map(k=>`<option value="${esc(k)}">`).join('')}</datalist>
+  </fieldset>
   <p class="note">Le résumé, tes notes, tes citations et l’historique des lectures se remplissent directement dans la fiche, après l’enregistrement.</p>
   <label>Couverture</label><div id="apercu"></div><input type="file" id="photocouv" accept="image/*"><div class="actions" style="margin-top:8px"><button type="button" data-a="retirercouv">Retirer la couverture</button></div>
   <label class="ck"><input type="checkbox" name="aCompleter" ${l.aCompleter?'checked':''}> À compléter (fiche à enrichir)</label>
   <p class="note">Ajouté via : ${esc(l.via)}${l.ajouteLe?' le '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''}</p>
   <div class="actions"><button class="plein">Enregistrer</button>${id?`<button type="button" class="danger" data-a="supprimer" data-id="${esc(id)}">Retirer ce livre</button>`:''}</div></form>`);
-  majApercu();chipsLiens();
+  majApercu();chipsLiens();majDoublon();
   if(focus)setTimeout(()=>focusChamp(focus),60);
 }
 let formModifie=false;
@@ -420,8 +423,8 @@ async function remplirDepuisISBN(code){
   const m=$('#msgisbn');if(!m)return;
   const isbn=isbnValide(code);
   if(!isbn){m.textContent='ISBN non valide (13 chiffres commençant par 978 ou 979).';return}
-  const f=$('#form');f.elements.isbn.value=isbn;fVia='ISBN';
-  const deja=livres.find(l=>l.isbn===isbn&&l.id!==fId),avert=deja?`⚠ Tu as déjà « ${deja.titre} » (même ISBN). `:'';
+  const f=$('#form'),av=String(f.elements.isbn.value).split(/[,;\s/]+/).filter(Boolean);if(!av.includes(isbn))f.elements.isbn.value=[...av.filter(x=>isbnValide(x)),isbn].join(', ');fVia='ISBN';
+  const deja=livres.find(l=>aIsbn(l,isbn)&&l.id!==fId),avert=deja?`⚠ Tu as déjà « ${deja.titre} » (même ISBN). `:'';
   m.textContent=avert+'Recherche…';
   let info;try{info=await chercherISBN(isbn)}catch(e){if($('#msgisbn'))$('#msgisbn').textContent=avert+'Pas de réseau : remplis le titre à la main.';return}
   if(!$('#form'))return;
@@ -450,7 +453,9 @@ function enregistrer(f){
   /* « Contient » : on met à jour la liste dans chaque autre fiche */
   for(const b of livres){if(b===l)continue;const a=b.dans.includes(l.id),v=fContient.includes(b.id);
     if(v&&!a){b.dans.push(l.id);touch(b)}else if(!v&&a){b.dans=b.dans.filter(x=>x!==l.id);touch(b)}}
-  touch(l);return {l,nouveau};
+  /* œuvres nouvelles tapées dans « Ce volume contient » */
+  for(const t of fNouv){const b=normaliser({titre:t,auteur:l.auteur,possession:l.possession,genre:l.genre,dans:[l.id]},{via:'Coffret'});b.ajouteLe=Date.now();touch(b);livres.push(b)}
+  fNouv=[];touch(l);return {l,nouveau};
 }
 
 /* ============ Vérification en librairie ============ */
@@ -482,7 +487,7 @@ async function verifier(){
   const code=await scanner();if(!code)return;
   const isbn=isbnValide(code);
   if(!isbn){ouvrir(resultat('non','Pas un ISBN',`Code lu : ${esc(code)}.<br>Utilise le code-barres au dos du livre (il commence par 978 ou 979).`));return}
-  const ici=livres.find(l=>l.isbn===isbn);
+  const ici=livres.find(l=>aIsbn(l,isbn));
   if(ici){const btn=`<button class="plein" data-id="${esc(ici.id)}">Voir la fiche</button>`;
     ouvrir(ici.possession===P_VEUX?resultat('maybe','☆ Dans tes envies',`« ${esc(ici.titre)} » est sur ta liste d'envies, pas encore acheté.`,btn)
       :ici.possession===P_EMP?resultat('maybe','↔ Emprunté',`« ${esc(ici.titre)} » est un livre emprunté.`,btn)
@@ -507,6 +512,28 @@ function completerAvec(l,info){
   for(const k of ['auteur','editeur','langue','resume'])if(!l[k]&&info[k])l[k]=k==='langue'?(LANGUES.find(t=>norm(t)===norm(info.langue))||''):info[k];
   if(l.pages===''&&+info.pages)l.pages=+info.pages;
 }
+/* Titre déjà présent : on le signale et, pour un livre pas encore enregistré, on propose de l’associer à la fiche existante */
+function majDoublon(){
+  const f=$('#form'),el=$('#doublon');if(!f||!el)return;
+  const ds=memesTitres(f.elements.titre.value,f.elements.auteur?f.elements.auteur.value:'').filter(l=>l.id!==fId).slice(0,3);
+  const neuf=!livres.some(x=>x.id===fId);
+  el.innerHTML=ds.map(d=>`<div class="dbl">Tu as déjà « ${esc(d.titre)} »${d.auteur?' de '+esc(d.auteur):''}${d.isbn?` <small>(ISBN ${esc(d.isbn)})</small>`:''}.${neuf?`<button type="button" class="plein" data-a="assocdoublon" data-id="${esc(d.id)}">C’est ce livre : l’associer</button>`:''}</div>`).join('');
+}
+/* associe le livre en cours de saisie à une fiche existante : ISBN ajouté (ou posé), champs vides complétés, pas de doublon créé */
+async function associerDoublon(id){
+  const f=$('#form'),c=livres.find(x=>x.id===id);if(!f||!c)return;
+  const nv=String(f.elements.isbn.value).split(/[,;\s/]+/).map(isbnValide).filter(Boolean).filter(i=>!aIsbn(c,i));
+  const autre=!!c.isbn&&nv.length>0;
+  if(nv.length)c.isbn=isbnsDe(c).concat(nv).join(', ');
+  if(autre)c.exemplaires=Math.max(c.exemplaires||1,isbnsDe(c).length);
+  const v=k=>f.elements[k]?String(f.elements[k].value).trim():'';
+  completerAvec(c,{auteur:v('auteur'),editeur:v('editeur'),langue:v('langue'),pages:v('pages'),resume:fResume});
+  if(!c.parution&&v('parution'))c.parution=nombre(v('parution'));
+  const cv=couvForm??null;if(cv&&!couvs[c.id])await setCouv(c.id,cv);
+  touch(c);sauver();afficher();formModifie=false;
+  if(retourInv){const r=retourInv;retourInv=null;F_.close();r({assoc:c,autre});return}
+  F_.close();voir(c.id);
+}
 /* ouvre le formulaire du livre ; à l’enregistrement (ou à l’annulation) on revient à la caméra de l’inventaire */
 function ficheInv(l){return new Promise(res=>{retourInv=res;editer(l.id);const t=F_.querySelector('h2');if(t)t.insertAdjacentHTML('afterend','<p class="note">Inventaire : « Enregistrer » te ramène directement à la caméra.</p>')})}
 async function inventaire(){
@@ -517,14 +544,14 @@ async function inventaire(){
     inv.last=code;inv.ok=false;
     const isbn=isbnValide(code);
     if(!isbn){inv.msg='Ce code n’est pas un ISBN (il doit commencer par 978 ou 979).';continue}
-    const deja=livres.find(l=>l.isbn===isbn);
+    const deja=livres.find(l=>aIsbn(l,isbn));
     if(deja){inv.deja++;inv.ok=true;inv.msg=`✔ Déjà associé : « ${esc(deja.titre)} »`;continue}
     ouvrir(`<div class="resultat maybe"><h2>Recherche…</h2>ISBN ${isbn} : identification du livre en ligne.</div>`);
     let info=null,reseau=true;
     try{info=await chercherISBN(isbn)}catch(e){reseau=false}
     const cands=info?memesTitres(info.titre,info.auteur):[];
     cands.sort((a,b)=>(!!a.isbn)-(!!b.isbn));
-    const choixLivre=l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${ouSeTrouve(l)}${l.isbn?`<small>a déjà un ISBN (${esc(l.isbn)}) : il sera remplacé</small>`:''}</button>${cands.length>1?`<button class="lienfiche" data-a="invassocfiche" data-id="${esc(l.id)}">✎ Enregistrer et ouvrir sa fiche</button>`:''}`;
+    const choixLivre=l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${ouSeTrouve(l)}${l.isbn?`<small>a déjà un ISBN (${esc(l.isbn)}) : celui-ci sera ajouté (autre exemplaire)</small>`:''}</button>${cands.length>1?`<button class="lienfiche" data-a="invassocfiche" data-id="${esc(l.id)}">✎ Enregistrer et ouvrir sa fiche</button>`:''}`;
     ouvrir(`<p class="invtitre">Inventaire · ISBN ${isbn}</p>
       ${info?`<div class="tete">${info.couverture?`<img class="grande" src="${esc(info.couverture)}" alt="">`:''}<div><h2 style="font-size:26px">${esc(info.titre)}</h2><div class="auteur">${esc(info.auteur||'')}</div><p class="note">${[info.editeur,info.pages?info.pages+' pages':''].filter(Boolean).map(esc).join(' · ')}</p></div></div>`
         :`<h2 style="font-size:26px">${reseau?'Livre introuvable en ligne':'Pas de réseau'}</h2><p class="note">${reseau?esc(diagTexte())+'<br>':''}Choisis la fiche à la main ci-dessous${reseau?'':', ou réessaie plus tard'}.</p>`}
@@ -535,9 +562,13 @@ async function inventaire(){
     const r=await attendreChoix();
     if(r.k==='fin'){F_.close();break}
     if(r.k==='passer'){inv.msg='Livre passé.';continue}
-    if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id);l.isbn=isbn;if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=`✔ Associé : « ${esc(l.titre)} »`;if(r.fin){F_.close();break}if(r.fiche)await ficheInv(l);continue}
-    if(r.k==='creer'){await new Promise(res=>{retourInv=res;editer(null,{titre:'',isbn,possession:P_AI,via:'ISBN'});const t=F_.querySelector('h2');if(t)t.insertAdjacentHTML('afterend','<p class="note">Livre introuvable en ligne : remplis au moins le titre. « Enregistrer » te ramène directement à la caméra.</p>')});
-      const l=livres.find(x=>x.isbn===isbn);if(l){inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`}else inv.msg='Création annulée.';continue}
+    if(r.k==='assoc'){const l=livres.find(x=>x.id===r.id),autre=!!l.isbn&&!aIsbn(l,isbn);l.isbn=autre?isbnsDe(l).concat(isbn).join(', '):isbn;if(autre)l.exemplaires=Math.max(l.exemplaires||1,isbnsDe(l).length);if(info){completerAvec(l,info);if(info.couverture&&!couvs[l.id])await setCouv(l.id,info.couverture)}touch(l);sauver();inv.assoc++;inv.ok=true;inv.msg=autre?`✔ ISBN ajouté (autre exemplaire) : « ${esc(l.titre)} »`:`✔ Associé : « ${esc(l.titre)} »`;if(r.fin){F_.close();break}if(r.fiche)await ficheInv(l);continue}
+    if(r.k==='creer'||(r.k==='nouveau'&&r.fiche)){
+      const res=await new Promise(res=>{retourInv=res;editer(null,{...(info||{}),titre:info?info.titre:'',isbn,possession:P_AI,via:'ISBN'});
+        if(info&&info.couverture){couvForm=info.couverture;majApercu()}majDoublon();
+        const t=F_.querySelector('h2');if(t)t.insertAdjacentHTML('afterend',`<p class="note">${info?'':'Livre introuvable en ligne : remplis au moins le titre. '}« Enregistrer » te ramène directement à la caméra.</p>`)});
+      if(res&&res.assoc){inv.assoc++;inv.ok=true;inv.msg=res.autre?`✔ ISBN ajouté (autre exemplaire) : « ${esc(res.assoc.titre)} »`:`✔ Associé : « ${esc(res.assoc.titre)} »`;continue}
+      const l=livres.find(x=>aIsbn(x,isbn));if(l){inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`}else inv.msg='Création annulée.';continue}
     if(r.k==='nouveau'){const l=normaliser({...info,isbn,possession:P_AI,via:'ISBN'});l.ajouteLe=Date.now();livres.push(l);if(info.couverture)await setCouv(l.id,info.couverture);touch(l);sauver();inv.ajout++;inv.ok=true;inv.msg=`✔ Ajouté : « ${esc(l.titre)} »`;if(r.fiche)await ficheInv(l);continue}
   }
   if(F_.open)F_.close();
@@ -669,11 +700,14 @@ document.addEventListener('click',async e=>{
     case 'photoreset':await delCouv('__bandeau');sauver();bandeau();break;
     case 'scanform':{const c=await scanner();if(c)remplirDepuisISBN(c)}break;
     case 'photo':$('#photolivre').click();break;
-    case 'chercher':remplirDepuisISBN($('[name=isbn]').value);break;
+    case 'chercher':remplirDepuisISBN($('[name=isbn]').value.split(/[,;\s/]+/).filter(Boolean).pop()||'');break;
     case 'retirercouv':couvForm=null;majApercu();break;
     case 'ajouterinfo':F_.close();editer(null,{...dernier,possession:p});break;
     case 'puce':{formModifie=true;const s=w==='genre'?fGenres:fLuPar;s.has(v)?s.delete(v):s.add(v);b.classList.toggle('on')}break;
     case 'nouveaulu':{const n=(prompt('Prénom de la personne ?')||'').trim();if(n){fLuPar.add(n);const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=n;nb.className='on';nb.textContent=n;b.before(nb)}}break;
+    case 'assocdoublon':associerDoublon(id);break;
+    case 'ajcont':{const inp=$('#ajCont'),v=inp.value.trim();if(!v)break;formModifie=true;const id=optLivres.get(inp.value)||optLivres.get(v);if(id){if(!fContient.includes(id))fContient.push(id)}else if(!fNouv.some(t=>norm(t)===norm(v)))fNouv.push(v);inp.value='';chipsLiens();inp.focus()}break;
+    case 'retirernouv':{formModifie=true;fNouv.splice(+v,1);chipsLiens()}break;
     case 'retirerlien':{formModifie=true;const arr=w==='dans'?fDans:fContient;arr.splice(arr.indexOf(id),1);chipsLiens()}break;
     case 'seconnecter':validerConnexion();break;
     case 'plustardco':$('#connexion').close();break;
@@ -683,15 +717,15 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{
   if(e.target.id==='invq'){const mots=norm(e.target.value).split(' ').filter(Boolean),t=index().texte;
     const res=mots.length?livres.filter(l=>mots.every(m=>norm(l.titre+' '+l.auteur).includes(m))).sort((a,b)=>(!!a.isbn)-(!!b.isbn)||parTitre(a,b)).slice(0,6):[];
-    $('#invres').innerHTML=res.map(l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${l.isbn?'<small>a déjà un ISBN : il sera remplacé</small>':''}</button><button class="lienfiche" data-a="invassocfiche" data-id="${esc(l.id)}">✎ Enregistrer et ouvrir sa fiche</button>`).join('')||(mots.length?'<p class="note">Aucune fiche trouvée.</p>':'')}
+    $('#invres').innerHTML=res.map(l=>`<button class="choix" data-a="invassoc" data-id="${esc(l.id)}"><b>« ${esc(l.titre)} »</b>${l.auteur?' de '+esc(l.auteur):''}${l.isbn?'<small>a déjà un ISBN : celui-ci sera ajouté (autre exemplaire)</small>':''}</button><button class="lienfiche" data-a="invassocfiche" data-id="${esc(l.id)}">✎ Enregistrer et ouvrir sa fiche</button>`).join('')||(mots.length?'<p class="note">Aucune fiche trouvée.</p>':'')}
   if(e.target.classList&&e.target.classList.contains('edtexte'))sauverTexte();
   if(e.target.id==='edQui'||e.target.id==='edAutre'){}
   if(e.target.id==='q'){if(vue==='accueil'&&e.target.value.trim())vue='recherche';else if(vue==='recherche'&&!e.target.value.trim())vue='accueil';lim={};afficher();scrollTo(0,0)}
-  if(e.target.name==='titre'&&e.target.form&&e.target.form.id==='form'){const f=e.target.form,d=memesTitres(e.target.value,f&&f.elements.auteur?f.elements.auteur.value:'').filter(l=>l.id!==fId)[0];$('#doublon').textContent=d?`Tu as déjà « ${d.titre} »${d.auteur?' de '+d.auteur:''}.`:''}
+  if((e.target.name==='titre'||e.target.name==='auteur')&&e.target.form&&e.target.form.id==='form')majDoublon();
   if(e.target.id==='dAuteur'){dash.auteur=e.target.value;clearTimeout(window._ta);window._ta=setTimeout(()=>{const p=e.target.selectionStart;afficher();const n=$('#dAuteur');if(n){n.focus();n.setSelectionRange(p,p)}},350)}
   if(e.target.id==='ajDans'||e.target.id==='ajCont'){const id=optLivres.get(e.target.value);if(id){const arr=e.target.id==='ajDans'?fDans:fContient;if(!arr.includes(id))arr.push(id);e.target.value='';chipsLiens()}}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code')validerConnexion()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code')validerConnexion();if(e.key==='Enter'&&e.target.id==='ajCont'){e.preventDefault();$('[data-a=ajcont]').click()}});
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='edQui'){$('#edAutre').style.display=t.value==='__autre'?'':'none';if(t.value==='__autre')$('#edAutre').focus()}

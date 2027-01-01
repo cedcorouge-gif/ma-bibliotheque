@@ -12,6 +12,7 @@ Application web pour gérer une bibliothèque personnelle partagée à deux lect
 - **Scan du code-barres** : en librairie, l'appli dit tout de suite si le livre est déjà à la maison, y compris dans une autre édition.
 - **Recherche par ISBN** : Google Livres, puis la BnF, puis Open Library.
 - **Mode inventaire** (onglet « À compléter ») : on scanne ses livres un par un pour associer chaque code-barres à la bonne fiche. L'éditeur, les pages et la couverture sont complétés au passage.
+- **Plusieurs livres en un** (coffret, recueil, intégrale) et **plusieurs ISBN** par fiche (deux exemplaires de deux éditions).
 - **Lectures** : qui lit quoi, À lire / En cours / Lu, plusieurs lectures possibles d'un même livre (relecture, autre lecteur).
 - **Accueil** : statistiques par genre, par mois, par lecteur, par auteur, et le bilan de l'année.
 - **Journal culturel** : sorties (théâtre, cinéma, musée, concert, opéra, danse…), vues ou à voir, avec avis, et **répliques à apprendre** avec un mode d'entraînement.
