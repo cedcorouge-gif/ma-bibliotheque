@@ -58,11 +58,15 @@ function charger(){
   (meta.saleJ||[]).forEach(i=>saleJ.add(i));if(!meta.supJ)meta.supJ={};
 }
 /* ---- modèle du journal ---- */
-const TYPES_SORTIE=['Théâtre','Cinéma','Musée','Concert · Opéra · Danse','Autre'];
+const TYPES_SORTIE=['Théâtre','Cinéma','Musée','Concert · Opéra · Danse','Comédie musicale','Autre'];
+/* cartes de mémoire (Réminiscences) : question / réponse, écrites à la main ou importées (Claude) */
+function normCartes(a){return (Array.isArray(a)?a:[]).filter(c=>c&&String(c.q||'').trim()&&String(c.r||'').trim()).map(c=>({id:String(c.id||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),q:String(c.q).trim(),r:String(c.r).trim(),src:c.src==='claude'?'claude':'moi'}))}
 function normaliserJ(x){
   if(!x||typeof x!=='object')return null;
   const s=v=>String(v??'').trim();
   const id=s(x.id)||'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  if(x.kind==='memoire'){const b={};if(x.boites&&typeof x.boites==='object')for(const[k,v]of Object.entries(x.boites))if(v&&typeof v==='object')b[k]={b:Math.max(0,Math.min(6,+v.b||0)),n:+v.n||0,ok:+v.ok||0,ko:+v.ko||0};
+    return {id,kind:'memoire',qui:s(x.qui),boites:b,themes:x.themes&&typeof x.themes==='object'?x.themes:{},jours:(Array.isArray(x.jours)?x.jours:[]).map(String).slice(-400),maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()}}
   if(x.kind==='role')return {id,kind:'role',titre:s(x.titre),auteur:s(x.auteur),personnage:s(x.personnage),scene:s(x.scene),sortieId:s(x.sortieId),livreId:s(x.livreId),
     repliques:(Array.isArray(x.repliques)?x.repliques:[]).map(r=>({signalQui:s(r.signalQui),signal:s(r.signal),texte:s(r.texte),su:+r.su||0,rate:+r.rate||0,dernier:r.dernier==='su'||r.dernier==='rate'?r.dernier:''})).filter(r=>r.texte),
     maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()};
@@ -70,11 +74,12 @@ function normaliserJ(x){
   return {id,kind:'sortie',type:TYPES_SORTIE.includes(x.type)?x.type:(x.type==='Exposition'?'Musée':'Autre'),statut:x.statut==='À voir'?'À voir':'Vu',
     titre:s(x.titre),auteur:s(x.auteur),mise:s(x.mise),distribution:s(x.distribution),lieu:s(x.lieu),date:parseDate(x.date),dateFin:parseDate(x.dateFin),
     avec:(Array.isArray(x.avec)?x.avec:s(x.avec).split(',')).map(v=>String(v).trim()).filter(Boolean),note:n,coeur:!!x.coeur,avis:s(x.avis),phrases:s(x.phrases),
-    livreId:s(x.livreId),maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()};
+    livreId:s(x.livreId),cartes:normCartes(x.cartes),maj:+x.maj||0,ajouteLe:+x.ajouteLe||Date.now()};
 }
 const touchJ=o=>{dernierMaj=Math.max(Date.now(),dernierMaj+1);o.maj=dernierMaj;saleJ.add(o.id)};
 const sorties=()=>journal.filter(o=>o.kind==='sortie');
 const roles=()=>journal.filter(o=>o.kind==='role');
+const memoires=()=>journal.filter(o=>o.kind==='memoire');
 function sauver(){
   idx=null;meta.modifs=(meta.modifs||0)+1;
   if(!ecrire(CLE,JSON.stringify(livres)))alert("Enregistrement impossible : mémoire pleine ou navigation privée.");
@@ -86,7 +91,7 @@ let dernierMaj=0;
 const touch=l=>{dernierMaj=Math.max(Date.now(),dernierMaj+1);l.maj=dernierMaj;sale.add(l.id)};
 
 /* ============ Modèle d'une fiche ============ */
-const modele=()=>({id:'',titre:'',auteur:'',genre:'',coeur:false,note:'',parution:'',possession:P_AI,statut:'',luPar:[],luLe:'',souhaitePar:'',serie:'',tome:'',editeur:'',langue:'',format:'',etagere:'',pretea:'',pages:'',dans:[],exemplaires:1,resume:'',citations:[],notes:'',lectures:[],encours:[],isbn:'',via:'Manuel',ajouteLe:0,aCompleter:false,maj:0});
+const modele=()=>({id:'',titre:'',auteur:'',genre:'',coeur:false,note:'',parution:'',possession:P_AI,statut:'',luPar:[],luLe:'',souhaitePar:'',serie:'',tome:'',editeur:'',langue:'',format:'',etagere:'',pretea:'',pages:'',dans:[],exemplaires:1,resume:'',citations:[],cartes:[],notes:'',lectures:[],encours:[],isbn:'',via:'Manuel',ajouteLe:0,aCompleter:false,maj:0});
 function normaliser(x,{garderId=false,via='Import'}={}){
   const b=modele(),s=k=>String(x[k]??'').trim();
   b.id=garderId&&x.id?String(x.id):(x.id&&/^[\w-]{6,}$/.test(String(x.id))?String(x.id):uid());
@@ -104,7 +109,8 @@ function normaliser(x,{garderId=false,via='Import'}={}){
   b.format=FORMATS.find(t=>norm(t)===norm(x.format))||'';
   const ex=parseInt(x.exemplaires);b.exemplaires=ex>0?ex:1;
   b.dans=Array.isArray(x.dans)?[...new Set(x.dans.map(String))]:[];
-  b.citations=Array.isArray(x.citations)?x.citations.filter(c=>c&&c.texte).map(c=>({texte:String(c.texte),page:String(c.page||'')})):[];
+  b.citations=Array.isArray(x.citations)?x.citations.filter(c=>c&&c.texte).map(c=>({texte:String(c.texte),page:String(c.page||''),carnet:c.carnet!==false})):[];
+  b.cartes=normCartes(x.cartes);
   b.isbn=[...new Set(String(x.isbn||'').split(/[,;/]+/).map(s=>isbnValide(s)||s.replace(/[^\dX]/gi,'')).filter(Boolean))].join(', ');
   b.via=['Manuel','Photo','ISBN','Import'].includes(x.via)?x.via:via;
   b.ajouteLe=Number(x.ajouteLe)||Date.now();

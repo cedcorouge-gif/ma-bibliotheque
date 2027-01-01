@@ -1,6 +1,6 @@
 'use strict';
 /* ============ Navigation ============ */
-const VUES=[['accueil','Accueil'],['tous','Tous'],['lectures','Lectures'],['genres','Genres'],['coeurs','Coups de cœur'],['citations','Citations'],['envies','Envies'],['journal','Journal'],['completer','À compléter']];
+const VUES=[['accueil','Accueil'],['tous','Livres'],['lectures','Lectures'],['genres','Genres'],['coeurs','Coups de cœur'],['citations','Citations'],['envies','Envies'],['journal','Journal'],['memoire','Réminiscences'],['completer','À compléter']];
 let vue=lire(CLE+'.vue','accueil');if(!VUES.some(v=>v[0]===vue))vue='accueil';
 let F={poss:'Tous',genre:'',statut:'',etagere:'',sans:false},lim={},anneeGraph=new Date().getFullYear(),dash={poss:P_AI,genre:'',auteur:''},plusTard=false,dernier=null;
 const PAS=120;
@@ -26,7 +26,7 @@ function afficher(){
   $('#compte').textContent=n+' livre'+(n>1?'s':'');
   const ong=$('#onglets'),gx=ong.scrollLeft;
   ong.innerHTML=VUES.map(([id,t])=>`<button class="${id===vue||(id==='accueil'&&vue==='recherche')?'on':''}" data-vue="${id}">${t}</button>`).join('');
-  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,genres:vGenres,coeurs:vCoeurs,citations:vCitations,envies:vEnvies,series:vSeries,journal:vJournal,completer:vCompleter}[vue];
+  const f={accueil:vAccueil,recherche:vLibrairie,tous:vTous,lectures:vLectures,genres:vGenres,coeurs:vCoeurs,citations:vCitations,memoire:vMemoire,envies:vEnvies,series:vSeries,journal:vJournal,completer:vCompleter}[vue];
   const sc=scrollY;$('#vue').innerHTML=f();majSync();
   ong.scrollLeft=gx;const act=ong.querySelector('.on');if(act){const r=act.offsetLeft,w=act.offsetWidth;if(r<ong.scrollLeft||r+w>ong.scrollLeft+ong.clientWidth)ong.scrollLeft=r-(ong.clientWidth-w)/2}
   if(vue!=='accueil'&&vue!=='recherche'&&vue!=='journal'&&!livres.length)$('#vue').innerHTML=vide('Ta bibliothèque est vide','Va dans <b style="display:inline">Accueil</b> pour importer ton fichier, ou ajoute un premier livre.');
@@ -72,19 +72,35 @@ function carteCouv(l){
 }
 const galerie=(items,key)=>{const n=lim[key]||PAS;return `<div class="galerie">${items.slice(0,n).map(carteCouv).join('')}</div>`+(items.length>n?`<button class="plus" data-a="plus" data-k="${key}">Afficher la suite (${items.length-n})</button>`:'')};
 /* ---- Carnet de citations ---- */
+let citG='';
 function vCitations(){
   const mots=norm($('#q').value).split(' ').filter(Boolean);
   const toutes=livres.flatMap(l=>l.citations.map((c,i)=>({l,c,i})));
-  const items=toutes.filter(({l,c})=>{const t=norm(c.texte+' '+l.titre+' '+l.auteur);return mots.every(m=>t.includes(m))})
+  if(!toutes.length)return vide('Ton carnet de citations est vide','Ouvre la fiche d’un livre, rubrique « Citations favorites » : écris la phrase. Elle apparaîtra ici.');
+  const carnet=toutes.filter(x=>x.c.carnet!==false),cachees=toutes.length-carnet.length;
+  const gP=l=>genresDe(l)[0]||'Sans genre';
+  const items=carnet.filter(({l,c})=>{const t=norm(c.texte+' '+l.titre+' '+l.auteur);return mots.every(m=>t.includes(m))})
     .sort((a,b)=>parAuteur(a.l,b.l)||parTitre(a.l,b.l)||a.i-b.i);
-  if(!toutes.length)return vide('Ton carnet de citations est vide','Ouvre la fiche d’un livre, puis en bas « Citations favorites » : écris la phrase et la page. Elle apparaîtra ici.');
-  const n=lim.cit||PAS;
-  return `<p class="note">${toutes.length} citation${toutes.length>1?'s':''} tirée${toutes.length>1?'s':''} de ${new Set(toutes.map(x=>x.l.id)).size} livre(s). La barre de recherche en haut cherche dans le texte des citations, le titre et l’auteur. Touche une citation pour ouvrir le livre.</p>`+
-    (items.length?`<div class="carnet">${items.slice(0,n).map(({l,c})=>`<button class="citation" data-id="${esc(l.id)}"><span class="txt">${esc(c.texte)}</span><span class="src">${esc(l.auteur)||'Auteur inconnu'}, <i>${esc(l.titre)}</i>${c.page?', p. '+esc(c.page):''}</span></button>`).join('')}</div>`+(items.length>n?`<button class="plus" data-a="plus" data-k="cit">Afficher la suite (${items.length-n})</button>`:''):vide('Aucune citation trouvée','Change les mots de la recherche.'));
+  const parG={};for(const x of items)(parG[gP(x.l)]=parG[gP(x.l)]||[]).push(x);
+  const gs=Object.keys(parG).sort((a,b)=>a==='Sans genre'?1:b==='Sans genre'?-1:fr(a,b));
+  if(citG&&!parG[citG])citG='';
+  const carte=({l,c})=>`<button class="citation" data-id="${esc(l.id)}"><span class="txt">${esc(c.texte)}</span><span class="src">${esc(l.auteur)||'Auteur inconnu'}, <i>${esc(l.titre)}</i>${c.page?', p. '+esc(c.page):''}</span></button>`;
+  const entete=`<p class="note">${carnet.length} citation${carnet.length>1?'s':''} au carnet, tirée${carnet.length>1?'s':''} de ${new Set(carnet.map(x=>x.l.id)).size} livre(s), classée${carnet.length>1?'s':''} par genre.${cachees?` ${cachees} autre${cachees>1?'s':''} reste${cachees>1?'nt':''} seulement dans ${cachees>1?'leur':'sa'} fiche (bouton « ★ Dans l’onglet Citations » sur la fiche du livre).`:''} La recherche en haut cherche dans le texte, le titre et l’auteur.</p>`;
+  if(!items.length)return entete+vide('Aucune citation trouvée',mots.length?'Change les mots de la recherche.':'Aucune citation n’est au carnet.');
+  const chipsG=`<div class="chips">${[['','Tous les genres ('+items.length+')'],...gs.map(g=>[g,g+' ('+parG[g].length+')'])].map(([v,t])=>`<button class="${v===citG?'on':''}" data-a="citgenre" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div>`;
+  if(citG||mots.length){const l=citG?parG[citG]:items,n=lim.cit||PAS;
+    return entete+chipsG+`<div class="carnet">${l.slice(0,n).map(carte).join('')}</div>`+(l.length>n?`<button class="plus" data-a="plus" data-k="cit">Afficher la suite (${l.length-n})</button>`:'')}
+  return entete+chipsG+gs.map(g=>`<details class="citgenre"${gs.length===1?' open':''}><summary>${esc(g)} <small>(${parG[g].length})</small></summary><div class="carnet">${parG[g].map(carte).join('')}</div></details>`).join('');
 }
+const THEMES_COEUR=[['Théâtre',['Théâtre']],['Cinéma',['Cinéma']],['Concert & Comédie musicale',['Concert · Opéra · Danse','Comédie musicale']],['Musées',['Musée']],['Autres sorties',['Autre']]];
 function vCoeurs(){
   const items=rechercher(livres.filter(l=>l.coeur)).sort((a,b)=>(b.note===''?-1:b.note)-(a.note===''?-1:a.note)||parTitre(a,b));
-  return `<p class="note">Tes coups de cœur, classés de la meilleure note à la moins bonne (les livres sans note à la fin).</p>`+(items.length?galerie(items,'coeurs'):vide('Pas encore de coup de cœur','Ouvre une fiche, modifie-la et coche « Coup de cœur ».'));
+  const sj=filtreJ(journal.filter(o=>o.kind==='sortie'&&o.coeur)).sort((a,b)=>(b.note===''?-1:+b.note)-(a.note===''?-1:+a.note)||String(b.date).localeCompare(String(a.date)));
+  if(!items.length&&!sj.length)return vide('Pas encore de coup de cœur','Ouvre une fiche (livre ou sortie du journal culturel), modifie-la et coche « Coup de cœur ».');
+  const som=[['Livres',items.length],...THEMES_COEUR.map(([t,ty])=>[t,sj.filter(o=>ty.includes(o.type)).length])].filter(x=>x[1]);
+  return `<p class="note">Tes coups de cœur, par thème, de la meilleure note à la moins bonne.</p><div class="chips">${som.map(([t,n])=>`<a class="chipancre" href="#coeur-${norm(t).replace(/\W+/g,'-')}">${esc(t)} (${n})</a>`).join('')}</div>`
+   +(items.length?`<h3 class="theme" id="coeur-livres">Livres <small>(${items.length})</small></h3>${galerie(items,'coeurs')}`:'')
+   +THEMES_COEUR.map(([t,ty])=>{const l=sj.filter(o=>ty.includes(o.type));return l.length?`<h3 class="theme" id="coeur-${norm(t).replace(/\W+/g,'-')}">${esc(t)} <small>(${l.length})</small></h3><div class="jfil">${l.map(carteSortie).join('')}</div>`:''}).join('');
 }
 /* ---- kanban ---- */
 function colonne(titre,items,key){
@@ -93,8 +109,8 @@ function colonne(titre,items,key){
 }
 function vLectures(){
   const base=rechercher(livres).sort(parAuteur);
-  const cols=['À lire','En cours','Lu'].map(st=>colonne(st,base.filter(l=>l.statut===st),'k'+st));
-  return `<div class="kanban trois">${cols.join('')}</div>`;
+  const cols=['À lire','En cours','Lu','Abandonné'].map(st=>colonne(st,base.filter(l=>l.statut===st),'k'+st));
+  return `<p class="note ecranmobile">Fais glisser les colonnes vers la gauche pour voir « Abandonné ».</p><div class="kanban trois quatre">${cols.join('')}</div>`;
 }
 function vGenres(){
   const base=rechercher(livres).sort(parAuteur),m={};
@@ -150,7 +166,7 @@ function graphEmpile(cats,series,etiquettes){
 }
 const legende=ser=>`<div class="legende">${ser.map(se=>`<span><i style="background:${coul(se.k)}"></i>${esc(se.nom)}</span>`).join('')}</div>`;
 function vAccueil(){
-  const an=new Date().getFullYear(),lec=lecteurs();
+  dash.poss=P_AI;const an=new Date().getFullYear(),lec=lecteurs();
   const base=livres.filter(l=>l.possession===dash.poss&&(dash.poss!==P_AI||!l.dans.length)&&(!dash.genre||genresDe(l).includes(dash.genre))&&(!dash.auteur||norm(l.auteur).includes(norm(dash.auteur))));
   const ex=base.reduce((a,l)=>a+l.exemplaires,0);
   /* statistiques fondées sur les lectures : un livre relu, ou lu par deux personnes, compte pour chaque lecture */
@@ -181,16 +197,16 @@ function vAccueil(){
   return banniere()+`
   <div class="tuiles">
    <div class="tuile large"><div class="n">${base.length}</div><div class="t">${dash.poss===P_AI?'livres possédés (hors œuvres rangées dans un coffret)':dash.poss===P_VEUX?'livres que je veux':'livres empruntés'}${ex>base.length?` · ${ex} exemplaires`:''}</div>
-    ${chips(POSS.map(p=>[p,p]),dash.poss,'dposs')}
+    <div class="chips"><button class="on">✔ Je l’ai</button><button data-vue="envies">☆ Je le veux ›</button></div>
     <div class="reglages">${sel('dGenre',genresUtilises(),dash.genre,'Tous les genres')}<input id="dAuteur" list="auteurs" placeholder="Un auteur…" value="${esc(dash.auteur)}"><datalist id="auteurs">${auteurs.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div></div>
    <div class="tuile"><div class="n">${luAn.length}</div><div class="t">lus en ${an}</div></div>
-   <div class="tuile"><div class="n">${coeurs.length}</div><div class="t">coups de cœur ♥</div></div>
+   <button class="tuile lien" data-vue="coeurs"><div class="n">${coeurs.length+journal.filter(o=>o.kind==='sortie'&&o.coeur).length}</div><div class="t">coups de cœur ♥ ›</div></button>
   </div>${aide}
-  <div class="carton genres"><h3>Livres possédés par genre</h3>${parts.length?`<p class="note">${possedes().length} livres possédés. Un livre de plusieurs genres compte dans chacun. Touche un genre pour voir ses livres.</p><table class="tauteurs"><thead><tr><th>Genre</th><th>Livres</th></tr></thead><tbody>${parts.map(p=>`<tr><td><button class="nomaut" data-a="genre" data-v="${esc(p.nom)}">${esc(p.nom)}</button></td><td><span class="jauge"><i style="width:${p.n/parts[0].n*100}%"></i></span>${p.n}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Rien à afficher.</p>'}</div>
-  ${bilanHtml}<div class="carton lus"><h3>Livres lus en ${anneeGraph} (${lusAn.length})</h3>${lusAn.length?listeLus:'<p class="note">Aucun livre lu cette année-là. Change d’année avec ◀ ▶ dans le bilan.</p>'}${lusSansDate.length?`<div class="mois">Lus, sans date (${lusSansDate.length})</div>${lusSansDate.map(ligneLu).join('')}`:''}</div>
+  ${bilanHtml}<div class="carton lus"><h3>Livres lus en ${anneeGraph} (${lusAn.length})</h3>${lusAn.length?(lusAn.length>6?`<details class="deroule"><summary>Voir les ${lusAn.length} livres</summary>${listeLus}</details>`:listeLus):'<p class="note">Aucun livre lu cette année-là. Change d’année avec ◀ ▶ dans le bilan.</p>'}${lusSansDate.length?`<div class="mois">Lus, sans date (${lusSansDate.length})</div>${lusSansDate.map(ligneLu).join('')}`:''}</div>
   ${enCours.length?`<div class="carton lus"><h3>En cours de lecture (${enCours.length})</h3>${enCours.map(l=>`<button class="lib" data-id="${esc(l.id)}"><b>${esc(l.titre)}</b><div class="a">${esc(l.auteur)}</div><div class="qui">${l.encours.length?'Lu par '+esc(l.encours.join(', ')):'<i>lecteur non renseigné</i>'}</div></button>`).join('')}</div>`:''}
   <div class="carton"><h3>Livres lus par mois</h3><div class="nav"><button data-a="annee" data-d="-1" aria-label="Année précédente">◀</button><b>${anneeGraph}</b><button data-a="annee" data-d="1" aria-label="Année suivante">▶</button></div>${graphEmpile(mois,serMois,moisLong)}${legende(serMois)}</div>
   <div class="carton"><h3>Lectures par personne</h3>${lec.length?`<b style="font-size:14px">Cette année (${an})</b>${barres('an')}<b style="font-size:14px;display:block;margin-top:10px">Depuis le début</b>${barres('tout')}`:'<p class="note">Aucun lecteur renseigné.</p>'}</div>
+  <div class="carton genres"><h3>Livres possédés par genre</h3>${parts.length?`<p class="note">${possedes().length} livres possédés. Un livre de plusieurs genres compte dans chacun. Touche un genre pour voir ses livres.</p><table class="tauteurs"><thead><tr><th>Genre</th><th>Livres</th></tr></thead><tbody>${parts.map(p=>`<tr><td><button class="nomaut" data-a="genre" data-v="${esc(p.nom)}">${esc(p.nom)}</button></td><td><span class="jauge"><i style="width:${p.n/parts[0].n*100}%"></i></span>${p.n}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Rien à afficher.</p>'}</div>
   ${auteursHtml}
   <details class="mode"><summary>Mode d’emploi</summary>
   <h4>Au quotidien</h4><ul>
@@ -200,7 +216,7 @@ function vAccueil(){
    <li><b>Résumé, notes, citations :</b> dans la fiche, touche la rubrique et écris ; c’est enregistré au fil de la frappe. Chaque citation se modifie ou se supprime.</li>
    <li><b>Journal culturel :</b> onglet « Journal ». Le + ajoute une sortie (théâtre, cinéma, musée, concert…), vue ou « à voir » avec sa date limite. « Mes répliques » sert à apprendre un rôle : ajoute les répliques une à une ou colle une scène entière, puis « S’entraîner ».</li>
    <li><b>Inventaire :</b> onglet « À compléter », « Lancer l’inventaire » : scanne tes livres un par un, l’appli associe chaque code-barres à la bonne fiche (un toucher pour confirmer). Ensuite, ces livres sont reconnus instantanément au scan en librairie.</li>
-   <li><b>Plusieurs livres en un (coffret, recueil, intégrale) :</b> dans le formulaire du livre, cadre « Plusieurs livres en un » : tape le titre de chaque œuvre puis « ＋ Ajouter ». Une œuvre que tu n’as pas encore en fiche est créée automatiquement.</li><li><b>Deux exemplaires, deux ISBN :</b> une fiche peut avoir plusieurs ISBN (séparés par une virgule). À l’inventaire, scanner le second exemplaire ajoute son ISBN sans remplacer le premier.</li><li><b>Titre presque identique :</b> quand tu crées un livre et que l’appli reconnaît un titre que tu as déjà, le bouton « C’est ce livre : l’associer » complète la fiche existante au lieu de créer un doublon.</li>
+   <li><b>Réminiscences :</b> chaque lecteur choisit ses thèmes (genres de livres, types de sorties, types de questions) et fait chaque jour une petite séance. Les questions sur les auteurs, les époques, les citations, les mises en scène et les lieux se fabriquent toutes seules à partir des fiches ; on peut aussi écrire ses propres cartes ou les faire préparer par Claude, dans la fiche d’un livre ou d’une sortie (« Cartes de mémoire »). Une carte sue revient de plus en plus tard, une carte ratée revient le lendemain.</li><li><b>Citations :</b> l’onglet les classe par genre. Sur la fiche du livre, « ★ Dans l’onglet Citations » permet de choisir celles qui y figurent.</li><li><b>Plusieurs livres en un (coffret, recueil, intégrale) :</b> dans le formulaire du livre, cadre « Plusieurs livres en un » : tape le titre de chaque œuvre puis « ＋ Ajouter ». Une œuvre que tu n’as pas encore en fiche est créée automatiquement.</li><li><b>Deux exemplaires, deux ISBN :</b> une fiche peut avoir plusieurs ISBN (séparés par une virgule). À l’inventaire, scanner le second exemplaire ajoute son ISBN sans remplacer le premier.</li><li><b>Titre presque identique :</b> quand tu crées un livre et que l’appli reconnaît un titre que tu as déjà, le bouton « C’est ce livre : l’associer » complète la fiche existante au lieu de créer un doublon.</li>
    <li><b>Fiches incomplètes :</b> onglet « À compléter » (bouton d’enrichissement automatique). Le même onglet liste aussi les livres sans genre, sans année, lus sans lecteur, et les doublons probables.</li></ul>
   <h4>Partager la bibliothèque entre appareils (Supabase)</h4>
   <p class="note">Sans cette étape, tes livres restent dans le navigateur de chaque appareil (bouton « Non synchronisé »). Avec Supabase, gratuit, Mélanie et Cédric voient la même bibliothèque, protégée par un code d’accès. À faire une seule fois, environ 15 minutes, de préférence depuis un ordinateur. Les intitulés de Supabase peuvent légèrement changer.</p>
@@ -222,10 +238,18 @@ function vAccueil(){
    <div class="boutons"><button data-a="remplacer" class="danger">Remplacer toute la bibliothèque par un fichier</button></div></div>`;
 }
 /* ---- Bilan de l'année (suit l'année choisie avec ◀ ▶) ---- */
+/* liste repliable : les n premiers visibles, le reste dans un menu déroulant */
+const deroul=(arr,n,nom,sep)=>arr.length<=n?arr.join(sep):arr.slice(0,n).join(sep)+`<details class="deroule"><summary>et ${arr.length-n} autres ${nom}</summary>${arr.slice(n).join(sep)}</details>`;
 function bilan(R){
   const A=anneeGraph,nav=`<div class="nav"><button data-a="annee" data-d="-1" aria-label="Année précédente">◀</button><b>${anneeGraph}</b><button data-a="annee" data-d="1" aria-label="Année suivante">▶</button></div>`;
   const ici=R.filter(r=>anneeL(r)===A);
-  if(!ici.length)return `<div class="carton bilan"><h3>Bilan de l’année</h3>${nav}<p class="note" style="text-align:center">Aucune lecture datée en ${A}.</p></div>`;
+  /* sorties vues dans l'année (journal culturel) : théâtre et cinéma toujours affichés, les autres s'il y en a */
+  const vues=journal.filter(o=>o.kind==='sortie'&&o.statut==='Vu'&&String(o.date).slice(0,4)===String(A));
+  const nS=t=>vues.filter(o=>o.type===t).length;
+  const sorties=`<div class="chiffres sorties">${[['Théâtre','pièce vue','pièces vues'],['Cinéma','film vu','films vus']].map(([t,un,pl])=>`<button class="chiffre" data-a="bilansortie" data-v="${t}"><b>${nS(t)}</b><span>${nS(t)>1?pl:un}</span></button>`).join('')}${[['Concert · Opéra · Danse','concert'],['Comédie musicale','comédie musicale'],['Musée','musée']].filter(([t])=>nS(t)).map(([t,lib])=>`<button class="chiffre" data-a="bilansortie" data-v="${t}"><b>${nS(t)}</b><span>${nS(t)>1?lib.replace(/^(\S+)/,'$1s'):lib}</span></button>`).join('')}</div>`;
+  const groupe=(titre,html)=>`<div class="bgroupe"><h4>${titre}</h4>${html}</div>`;
+  const sortiesG=groupe(`Sorties culturelles · ${vues.length}`,sorties.replace('class="chiffres sorties"','class="chiffres sorties"'));
+  if(!ici.length)return `<div class="carton bilan"><h3>Bilan de l’année</h3>${nav}${groupe('Lectures',`<p class="note" style="text-align:center">Aucune lecture datée en ${A}.</p>`)}${sortiesG}</div>`;
   const livresAn=[...new Map(ici.map(r=>[r.l.id,r.l])).values()];
   const pages=ici.reduce((a,r)=>a+(+r.l.pages||0),0),sansPages=ici.filter(r=>!(+r.l.pages)).length;
   const top=livresAn.filter(l=>l.note!=='').sort((a,b)=>b.note-a.note)[0];
@@ -237,16 +261,21 @@ function bilan(R){
   const relus=livresAn.filter(l=>l.lectures.filter(r=>anneeL(r)===A).length>1||l.lectures.some(r=>anneeL(r)!==null&&anneeL(r)<A)).length;
   const t=(n,lib)=>`<div class="chiffre"><b>${n}</b><span>${lib}</span></div>`;
   const lien=l=>`<a data-id="${esc(l.id)}">${esc(l.titre)}</a>`;
+  const sj=vues.filter(o=>o.coeur);
   return `<div class="carton bilan"><h3>Bilan de l’année</h3>${nav}
-   <div class="chiffres">${t(ici.length,'lecture'+(ici.length>1?'s':''))}${t(pages.toLocaleString('fr-FR'),'pages lues')}${t(decouverts.length,'auteur'+(decouverts.length>1?'s':'')+' découvert'+(decouverts.length>1?'s':''))}${t(coeurs.length,'coup'+(coeurs.length>1?'s':'')+' de cœur')}</div>
-   <dl>
-    <dt>Par lecteur</dt><dd>${Object.entries(parP).map(([n,k])=>esc(n)+' : '+k).join(' · ')}</dd>
-    ${relus?`<dt>Relectures</dt><dd>${relus} livre${relus>1?'s':''} relu${relus>1?'s':''}</dd>`:''}
-    ${top?`<dt>Meilleure note</dt><dd>${lien(top)} <span class="pill">${esc(top.note)}/10</span></dd>`:''}
-    ${coeurs.length?`<dt>Coups de cœur</dt><dd>${coeurs.map(lien).join('')}</dd>`:''}
-    ${gTop?`<dt>Genre dominant</dt><dd>${esc(gTop[0])} (${gTop[1]})</dd>`:''}
-    ${decouverts.length?`<dt>Découverts</dt><dd>${decouverts.map(esc).join(', ')}</dd>`:''}
-   </dl>${sansPages?`<p class="note">${sansPages} lecture(s) de livres sans nombre de pages ne comptent pas dans le total.</p>`:''}</div>`;
+   ${groupe('Lectures',`<div class="chiffres">${t(ici.length,'lecture'+(ici.length>1?'s':''))}${t(pages.toLocaleString('fr-FR'),'pages lues')}${t(decouverts.length,'auteur'+(decouverts.length>1?'s':'')+' découvert'+(decouverts.length>1?'s':''))}${t(coeurs.length,'coup'+(coeurs.length>1?'s':'')+' de cœur')}</div>`)}
+   ${sortiesG}
+   <div class="bfaits">
+    ${top?`<div><span>Meilleure note</span>${lien(top)} <span class="pill">${esc(top.note)}/10</span></div>`:''}
+    ${gTop?`<div><span>Genre dominant</span>${esc(gTop[0])} (${gTop[1]})</div>`:''}
+    <div><span>Par lecteur</span>${Object.entries(parP).map(([n,k])=>esc(n)+' : '+k).join(' · ')}${relus?` · ${relus} relu${relus>1?'s':''}`:''}</div>
+   </div>
+   ${coeurs.length||sj.length||decouverts.length?`<details class="deroule bdetail"><summary>Coups de cœur et auteurs découverts</summary><dl>
+    ${coeurs.length?`<dt>Livres coups de cœur</dt><dd>${coeurs.map(lien).join('')}</dd>`:''}
+    ${sj.length?`<dt>Sorties coups de cœur</dt><dd>${sj.map(o=>`<a data-sortie="${esc(o.id)}">${esc(o.titre)}</a>`).join('')}</dd>`:''}
+    ${decouverts.length?`<dt>Auteurs découverts</dt><dd>${decouverts.map(esc).join(', ')}</dd>`:''}
+   </dl></details>`:''}
+   ${sansPages?`<p class="note">${sansPages} lecture(s) de livres sans nombre de pages ne comptent pas dans le total.</p>`:''}</div>`;
 }
 /* ---- Statistiques par auteur ---- */
 let tousAuteurs=false;
@@ -270,7 +299,7 @@ function banniere(){
 
 /* ============ Fiche ============ */
 const F_=$('#fiche');
-function ouvrir(html){F_.classList.remove('sombre');F_.innerHTML=`<div class="page">${html}</div>`;if(!F_.open)F_.showModal();F_.scrollTop=0}
+function ouvrir(html){F_.classList.remove('sombre','memoire');F_.innerHTML=`<div class="page">${html}</div>`;if(!F_.open)F_.showModal();F_.scrollTop=0}
 const champ=(l,f,html,vide='à renseigner',bloc=false)=>`<button class="champ${html?'':' vide'}${bloc?' bloc':''}" data-a="champ" data-id="${esc(l.id)}" data-f="${f}">${html||('+ '+vide)}${html?'<b>✎</b>':''}</button>`;
 const rangee=(t,l,f,html,vide)=>`<dt>${t}</dt><dd>${champ(l,f,html,vide)}</dd>`;
 /* ---- édition en place (résumé, notes, citations, lectures) : tout est enregistré au fil de la frappe ---- */
@@ -317,8 +346,15 @@ function voir(id){
   ouvrir(`<button data-a="fermer">← Retour</button>
   <div class="tete">${c?`<img class="grande" src="${esc(c)}" alt="">`:''}<div><h2>${esc(l.titre)}${l.coeur?' ♥':''}</h2><div class="auteur">${champ(l,'auteur',esc(l.auteur),'ajouter l’auteur')}</div><div>${badge(l)}</div></div></div>
   <div class="actions"><button class="plein" data-a="modifier" data-id="${esc(l.id)}">Modifier la fiche</button><button data-a="edlecture" data-k="encours" data-id="${esc(l.id)}">En cours de lecture</button><button data-a="edlecture" data-k="lecture" data-id="${esc(l.id)}">✔ ${l.lectures.length?'Je l’ai relu':'Marquer comme lu'}</button><button data-a="coeur" data-id="${esc(l.id)}">${l.coeur?'♡ Retirer le cœur':'♥ Coup de cœur'}</button></div>
+  ${blocLectures(l)}
+  ${(()=>{const so=sorties().filter(o=>o.livreId===l.id);return so.length?`<h3>Au journal culturel</h3>${so.map(o=>`<button class="lib" data-sortie="${esc(o.id)}"><b>${esc(o.type)} · ${esc(o.titre)}</b><small>${o.statut==='À voir'?'à voir':dateFr(o.date)}${o.lieu?' · '+esc(o.lieu):''}</small></button>`).join('')}`:''})()}
+  ${blocTexte(l,'resume','Résumé','ajouter un résumé')}
+  ${blocTexte(l,'notes','Mes notes','ajouter mes notes')}
+  <h3>Citations favorites</h3>${l.citations.map((q,i)=>edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===i?editeurTexte(q.texte):`<blockquote>${esc(q.texte)}<small><button data-a="edtexte" data-k="cit" data-i="${i}" data-id="${esc(l.id)}">Modifier</button> <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button> <button class="carnetcit${q.carnet===false?'':' on'}" data-a="memcarnet" data-id="${esc(l.id)}" data-i="${i}" title="Afficher ou non dans l’onglet Citations">${q.carnet===false?'☆ Pas dans l’onglet Citations':'★ Dans l’onglet Citations'}</button></small></blockquote>`).join('')}
+  ${edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===-1?editeurTexte(''):`<button class="champ bloc vide" data-a="edtexte" data-k="cit" data-i="-1" data-id="${esc(l.id)}">+ ajouter une citation</button>`}
+  ${blocCartes(l)}
   <p class="note">Touche n’importe quelle ligne ci-dessous pour la renseigner ou la corriger.</p>
-  <h3>Fiche</h3><dl>
+  <h3>Fiche du livre</h3><dl>
   ${rangee('Genre',l,'genre',genresDe(l).map(esc).join(' · '),'choisir un genre')}
   ${rangee('Note',l,'note',l.note!==''?esc(l.note)+' / 10':'','noter sur 10')}
   ${rangee('Première parution',l,'parution',esc(l.parution),'année de l’œuvre')}
@@ -338,12 +374,7 @@ function voir(id){
   ${ct.length||true?`<dt>Contient</dt><dd>${ct.map(lien).join('')}${champ(l,'contient','','ajouter des œuvres')}</dd>`:''}
   ${rangee('ISBN',l,'isbn',esc(l.isbn),'code-barres')}
   <dt>Ajouté</dt><dd>${esc(l.via)}${l.ajouteLe?' · '+new Date(l.ajouteLe).toLocaleDateString('fr-FR'):''}${l.aCompleter?' · à compléter':''}</dd></dl>
-  ${blocLectures(l)}
-  ${(()=>{const so=sorties().filter(o=>o.livreId===l.id);return so.length?`<h3>Au journal culturel</h3>${so.map(o=>`<button class="lib" data-sortie="${esc(o.id)}"><b>${esc(o.type)} · ${esc(o.titre)}</b><small>${o.statut==='À voir'?'à voir':dateFr(o.date)}${o.lieu?' · '+esc(o.lieu):''}</small></button>`).join('')}`:''})()}
-  ${blocTexte(l,'resume','Résumé','ajouter un résumé')}
-  ${blocTexte(l,'notes','Mes notes','ajouter mes notes')}
-  <h3>Citations favorites</h3>${l.citations.map((q,i)=>edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===i?editeurTexte(q.texte):`<blockquote>${esc(q.texte)}<small><button data-a="edtexte" data-k="cit" data-i="${i}" data-id="${esc(l.id)}">Modifier</button> <button data-a="suppcit" data-id="${esc(l.id)}" data-i="${i}">Supprimer</button></small></blockquote>`).join('')}
-  ${edition&&edition.id===l.id&&edition.k==='cit'&&edition.i===-1?editeurTexte(''):`<button class="champ bloc vide" data-a="edtexte" data-k="cit" data-i="-1" data-id="${esc(l.id)}">+ ajouter une citation</button>`}`);
+`);
 }
 async function versBandeau(f){try{const bmp=await createImageBitmap(f),sc=Math.min(1,1200/bmp.width),c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}catch(e){alert('Cette image est illisible.')}}
 async function lecteurActif(){
@@ -375,7 +406,7 @@ function editer(id,pre={},focus=''){
   <div class="actions" style="margin-top:14px"><button type="button" data-a="scanform">Scanner le code-barres</button><button type="button" data-a="photo">Photo du livre</button></div>
   <input type="file" id="photolivre" accept="image/*" capture="environment" hidden>
   <label>ISBN (code-barres ; plusieurs possibles, séparés par une virgule)</label><div class="rangee"><input name="isbn" inputmode="numeric" value="${esc(l.isbn)}"><button type="button" data-a="chercher">Chercher</button></div><div id="msgisbn"></div>
-  <label>Titre *</label><input name="titre" required value="${esc(l.titre)}"><div id="doublon"></div>
+  <label>Titre *</label><input name="titre" required value="${esc(l.titre)}"><div id="doublon"></div>${livres.some(x=>x.id===fId)?`<p class="note">Le résumé, tes notes et les citations se remplissent directement sur la fiche du livre (en haut, sous « Lectures »).</p>`:''}
   <label>Auteur</label><input name="auteur" value="${esc(l.auteur)}">
   <label>Genre (plusieurs choix)</label><div class="puces" id="pGenre">${genresUtilises().map(g=>`<button type="button" data-a="puce" data-w="genre" data-v="${esc(g)}" class="${fGenres.has(g)?'on':''}">${esc(g)}</button>`).join('')}</div>
   <label class="ck"><input type="checkbox" name="coeur" ${l.coeur?'checked':''}> ♥ Coup de cœur</label>
@@ -619,6 +650,7 @@ document.addEventListener('click',async e=>{
   if(vn){allerVue(vn);return}
   if(poss){F.poss=poss;afficher();return}
   if(dposs){dash.poss=dposs;afficher();return}
+  if(a&&a.startsWith('mem')){await memAction(a,b.dataset);return}
   switch(a){
     case 'fermer':F_.close();break;
     case 'modifier':if(edition)fermerEdition();editer(id);break;
@@ -705,7 +737,9 @@ document.addEventListener('click',async e=>{
     case 'ajouterinfo':F_.close();editer(null,{...dernier,possession:p});break;
     case 'puce':{formModifie=true;const s=w==='genre'?fGenres:fLuPar;s.has(v)?s.delete(v):s.add(v);b.classList.toggle('on')}break;
     case 'nouveaulu':{const n=(prompt('Prénom de la personne ?')||'').trim();if(n){fLuPar.add(n);const nb=document.createElement('button');nb.type='button';nb.dataset.a='puce';nb.dataset.w='lu';nb.dataset.v=n;nb.className='on';nb.textContent=n;b.before(nb)}}break;
+    case 'bilansortie':jmode='fil';jtype=v;jFiltreAVoir=false;allerVue('journal');break;
     case 'assocdoublon':associerDoublon(id);break;
+    case 'citgenre':citG=v;lim={};afficher();scrollTo(0,0);break;
     case 'ajcont':{const inp=$('#ajCont'),v=inp.value.trim();if(!v)break;formModifie=true;const id=optLivres.get(inp.value)||optLivres.get(v);if(id){if(!fContient.includes(id))fContient.push(id)}else if(!fNouv.some(t=>norm(t)===norm(v)))fNouv.push(v);inp.value='';chipsLiens();inp.focus()}break;
     case 'retirernouv':{formModifie=true;fNouv.splice(+v,1);chipsLiens()}break;
     case 'retirerlien':{formModifie=true;const arr=w==='dans'?fDans:fContient;arr.splice(arr.indexOf(id),1);chipsLiens()}break;
@@ -727,6 +761,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code')validerConnexion();if(e.key==='Enter'&&e.target.id==='ajCont'){e.preventDefault();$('[data-a=ajcont]').click()}});
 document.addEventListener('change',async e=>{
+  if(e.target.dataset&&e.target.dataset.mem){memChange(e.target);return}
   const t=e.target;
   if(t.id==='edQui'){$('#edAutre').style.display=t.value==='__autre'?'':'none';if(t.value==='__autre')$('#edAutre').focus()}
   if(t.id==='selGenre'){F.genre=t.value;afficher()}
@@ -758,9 +793,10 @@ const LIB_TYPE={'Théâtre':{auteur:'Auteur',mise:'Mise en scène',distribution:
   'Cinéma':{auteur:'Réalisateur',mise:'',distribution:'Acteurs',lieu:'Cinéma ou plateforme'},
   'Musée':{auteur:'Artiste(s)',mise:'Commissaire',distribution:'',lieu:'Musée'},
   'Concert · Opéra · Danse':{auteur:'Compositeur ou chorégraphe',mise:'Mise en scène ou direction',distribution:'Interprètes',lieu:'Salle'},
+  'Comédie musicale':{auteur:'Auteur ou compositeur',mise:'Mise en scène',distribution:'Interprètes',lieu:'Salle'},
   'Autre':{auteur:'Auteur ou artiste',mise:'',distribution:'Avec',lieu:'Lieu'}};
-const COUL_TYPE={'Théâtre':'#7a2433','Cinéma':'#25496e','Musée':'#8a5e12','Concert · Opéra · Danse':'#1e5a3a','Autre':'#5a4a6e'};
-const COURT_TYPE={'Théâtre':'Théâtre','Cinéma':'Cinéma','Musée':'Musées','Concert · Opéra · Danse':'Concerts','Autre':'Autres'};
+const COUL_TYPE={'Théâtre':'#7a2433','Cinéma':'#25496e','Musée':'#8a5e12','Concert · Opéra · Danse':'#1e5a3a','Comédie musicale':'#9a3f6b','Autre':'#5a4a6e'};
+const COURT_TYPE={'Théâtre':'Théâtre','Cinéma':'Cinéma','Musée':'Musées','Concert · Opéra · Danse':'Concerts','Comédie musicale':'Com. musicales','Autre':'Autres'};
 const MOIS_C=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const MOIS_L=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const joursAvant=d=>{if(!d)return null;const a=new Date(d+'T00:00:00'),b=new Date(aujourdhui()+'T00:00:00');return Math.round((a-b)/864e5)};
@@ -811,6 +847,7 @@ function voirSortie(id){
    ${livre?`<p style="margin-top:10px"><span class="lbl">Œuvre liée</span> <a class="lien" style="display:inline" data-id="${esc(livre.id)}">${esc(livre.titre)}${livre.auteur?' — '+esc(livre.auteur):''}</a> <small class="note">(dans votre bibliothèque)</small></p>`:''}
    <h3>Ce que j’en ai pensé</h3>${o.avis?`<p class="texte">${esc(o.avis)}</p>`:'<p class="note">Rien encore : « Modifier » pour l’écrire.</p>'}
    ${o.phrases?`<h3>Répliques et phrases marquantes</h3>${o.phrases.split(/\n\s*\n|\n/).filter(Boolean).map(t=>`<blockquote>${esc(t)}</blockquote>`).join('')}`:''}
+   ${blocCartes(o,'sortie')}
    ${rl.length?`<h3>Rôles appris</h3>${rl.map(r=>`<button class="lib" data-role="${esc(r.id)}"><b>${esc(r.personnage||r.titre)}</b><small>${pctRole(r)} % sues · ${r.repliques.length} répliques</small></button>`).join('')}`:''}
    <div class="actions"><button class="plein" data-a="modsortie" data-v="${esc(o.id)}">Modifier</button>${o.statut==='À voir'?`<button data-a="jvu" data-v="${esc(o.id)}">✔ Je l’ai vu</button>`:''}<button data-a="nvrole" data-v="${esc(o.id)}">Apprendre des répliques</button><button class="danger" data-a="supsortie" data-v="${esc(o.id)}">Supprimer</button></div>`);
 }
@@ -947,7 +984,7 @@ document.addEventListener('submit',e=>{
 });
 for(const d of [F_,$('#connexion')])d.addEventListener('click',e=>{if(e.target!==d)return;if(d===F_&&($('#form')||$('#formS')||$('#formR'))&&formModifie&&!confirm('Fermer sans enregistrer les modifications ?'))return;d.close()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#form,#formS,#formR'))formModifie=true},true);
-F_.addEventListener('close',()=>{F_.classList.remove('sombre');edRepl=null;if(edition)fermerEdition();if(invChoix){const f=invChoix;invChoix=null;f({k:'fin'})}if(retourInv){const f=retourInv;retourInv=null;f()}afficher()});
+F_.addEventListener('close',()=>{F_.classList.remove('sombre','memoire');memSess=null;memColler=null;edRepl=null;if(edition)fermerEdition();if(invChoix){const f=invChoix;invChoix=null;f({k:'fin'})}if(retourInv){const f=retourInv;retourInv=null;f()}afficher()});
 $('#ajouter').onclick=()=>{if(vue==='journal'){if(jmode==='roles')editerRole();else editerSortie()}else editer()};
 $('#scanbtn').onclick=verifier;
 $('#sync').onclick=()=>{if(!enLigne())alert('Non synchronisé\n\nTes livres sont enregistrés uniquement dans ce navigateur, sur cet appareil. L’appli fonctionne normalement.\n\nPour les retrouver sur un autre appareil et les partager avec l’autre lecteur, il faudra brancher la base en ligne (étapes Supabase du guide). Tant que ce n’est pas fait, pense à utiliser « Sauvegarder (fichier) » de temps en temps.');else if(etatSync==='login')ouvrirConnexion();else if(etatSync==='erreur'){alert('La base en ligne a refusé la demande.\n\nDétail technique : '+erreurSync+'\n\nEnvoie ce message à Claude.');synchroniser()}else synchroniser()};

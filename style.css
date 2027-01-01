@@ -294,3 +294,74 @@ fieldset.coffret{border:1px solid #dcc58a;border-radius:10px;padding:6px 12px 10
 fieldset.coffret legend{font-family:'Cormorant Garamond',serif;font-weight:600;color:#12392f;padding:0 6px}
 #doublon .dbl{background:#fbf3dc;border:1px solid #dcc58a;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}
 #doublon .dbl button{display:block;margin-top:6px;padding:6px 12px;font-size:14px}
+
+/* accueil : tuiles cliquables, listes déroulantes */
+button.tuile.lien{cursor:pointer;text-align:center;font:inherit;color:inherit}
+button.tuile.lien:hover{box-shadow:0 0 0 2px #dcc58a}
+details.deroule{margin-top:4px}
+details.deroule>summary{cursor:pointer;color:#8a6a24;font-style:italic;font-size:14px;padding:4px 0}
+/* coups de cœur par thème */
+h3.theme{font-family:'Cormorant Garamond',serif;color:#12392f;border-bottom:1px solid #dcc58a;margin:22px 0 10px;padding-bottom:4px}
+h3.theme small{color:#8a6a24;font-weight:400}
+a.chipancre{display:inline-block;border:1px solid #dcc58a;border-radius:999px;padding:4px 12px;margin:3px;color:#12392f;text-decoration:none;font-size:14px}
+/* lectures : 4 colonnes ; sur téléphone, 3 à l'écran et « Abandonné » en glissant */
+.kanban.quatre{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ecranmobile{display:none}
+@media (max-width:600px){
+ .kanban.quatre{grid-template-columns:repeat(4,calc((100% - 10px)/3));overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+ .kanban.quatre .col{scroll-snap-align:start}
+ .ecranmobile{display:block;text-align:center}
+}
+h3.theme{scroll-margin-top:130px}
+
+.bilan .chiffres.sorties{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));border-top:1px solid #e6d9b5;padding-top:10px}
+.bilan button.chiffre{background:none;border:none;font:inherit;color:inherit;cursor:pointer;padding:0}
+
+/* bilan : deux groupes (lectures / sorties) et faits marquants */
+.bgroupe{margin:10px 0 4px}
+.bgroupe h4{text-align:center;font-family:var(--titre);font-variant:small-caps;letter-spacing:.08em;color:#8a6a24;font-size:15px;margin:6px 0 8px;display:flex;align-items:center;gap:10px}
+.bgroupe h4::before,.bgroupe h4::after{content:'';flex:1;border-top:1px solid #e6d9b5}
+.bilan .bgroupe .chiffres{margin:0 0 8px}
+.bilan .chiffres.sorties{border-top:none;padding-top:0}
+.bilan .chiffres.sorties .chiffre b{font-size:32px}
+.bfaits{display:grid;gap:6px;margin:12px 0 6px;font-size:15px}
+.bfaits>div{background:#fbf6e8;border-radius:8px;padding:7px 10px}
+.bfaits>div>span:first-child{display:block;font-size:12px;font-variant:small-caps;letter-spacing:.06em;color:#8a6a24}
+.bfaits a{display:inline}
+@media (min-width:700px){.bfaits{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+.bdetail dl{font-size:15px;margin-top:6px}.bdetail dd a{display:inline;margin-right:10px}
+button.tuile.lien{text-align:center}
+
+/* ---- Réminiscences ---- */
+.memtete .chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin-bottom:12px}
+@media (max-width:480px){.memtete .chiffres{grid-template-columns:1fr 1fr;row-gap:12px}}
+button.grand{display:block;width:100%;font-size:18px;padding:12px}
+.memthemes h4,.carton>details h4{font-family:var(--titre);font-variant:small-caps;letter-spacing:.06em;color:#8a6a24;margin:14px 0 4px}
+details.carton>summary{cursor:pointer;font-family:var(--titre);font-weight:600;color:var(--vert);font-size:18px}
+label.coche{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:16px}
+label.coche input{width:20px;height:20px;accent-color:#12392f;flex:none}
+label.coche.mini{display:inline-flex;width:48%;font-size:14px}
+#memimport{width:100%;box-sizing:border-box}
+.memprog{display:flex;justify-content:space-between;font-size:13px;color:var(--gris);margin-top:8px}
+.membarre{height:4px;background:#e6d9b5;border-radius:2px;margin:6px 0 14px}.membarre i{display:block;height:100%;background:#b8913a;border-radius:2px}
+.memsrc{font-size:14px;color:#8a6a24;margin:0}
+h2.memq{font-size:26px;line-height:1.25;margin:10px 0 16px}
+blockquote.memcit{font-style:italic;font-size:18px;border-left:3px solid #b8913a;padding-left:12px;margin:0 0 16px}
+.memchoix{display:grid;gap:8px}.memchoix button{text-align:left;padding:12px 14px;font-size:17px}
+.memchoix button.bon{background:#1e5a3a;color:#fff;border-color:#1e5a3a}
+.memchoix button.faux{background:#8b2e2e;color:#fff;border-color:#8b2e2e}
+.memchoix button:disabled{opacity:1}
+.memverdict{font-size:17px;margin:14px 0 6px}.memverdict.ok{color:#1e5a3a}.memverdict.ko{color:#8b2e2e}
+.memrep{background:#fbf6e8;border:1px solid #dcc58a;border-radius:10px;padding:14px;font-size:18px;margin-bottom:14px}
+.memjuge button{flex:1}
+/* cartes dans la fiche */
+.carte{position:relative;background:#fbf6e8;border:1px solid #e6d9b5;border-radius:8px;padding:8px 34px 8px 10px;margin:6px 0}
+.carte b{display:block}.carte span{display:block;color:var(--gris)}.carte small{font-size:11px;color:#8a6a24}
+.carte .x{position:absolute;top:6px;right:6px;border:none;background:none;padding:2px 6px}
+.ajcarte{display:grid;gap:6px;margin:8px 0}.ajcarte input,.ajcarte textarea{width:100%;box-sizing:border-box}
+#memcolle{width:100%;box-sizing:border-box;margin-top:6px}
+/* citations : carnet et genres */
+button.carnetcit{border:none;background:none;color:#8a6a24;padding:0 4px}button.carnetcit.on{color:#b8913a;font-weight:600}
+details.citgenre{margin:10px 0;border-bottom:1px solid #e6d9b5;padding-bottom:6px}
+details.citgenre>summary{cursor:pointer;font-family:var(--titre);font-size:20px;font-weight:600;color:var(--vert);padding:6px 0}
+details.citgenre>summary small{color:#8a6a24;font-weight:400}

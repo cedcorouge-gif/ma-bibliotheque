@@ -16,6 +16,8 @@ Application web pour gérer une bibliothèque personnelle partagée à deux lect
 - **Lectures** : qui lit quoi, À lire / En cours / Lu, plusieurs lectures possibles d'un même livre (relecture, autre lecteur).
 - **Accueil** : statistiques par genre, par mois, par lecteur, par auteur, et le bilan de l'année.
 - **Journal culturel** : sorties (théâtre, cinéma, musée, concert, opéra, danse…), vues ou à voir, avec avis, et **répliques à apprendre** avec un mode d'entraînement.
+- **Réminiscences** : chaque lecteur se teste sur ce qu’il a lu et vu (questions automatiques tirées des fiches + cartes écrites à la main ou préparées par Claude), avec des révisions espacées.
+- **Citations** classées par genre ; on choisit depuis la fiche celles qui figurent dans l’onglet.
 - **Synchronisation** entre les appareils grâce à une base en ligne (Supabase).
 
 ---
@@ -73,6 +75,7 @@ Bouton **« Sauvegarder (fichier) »** : il télécharge un fichier `.json` cont
 |---|---|
 | `index.html` | page de l'application |
 | `app.js` | écrans et interactions |
+| `memoire.js` | onglet Réminiscences (quiz, cartes, révisions espacées) |
 | `data.js` | données, synchronisation, recherche ISBN, scan |
 | `style.css` | charte graphique |
 | `config.js` | connexion à Supabase (clé publique) |
